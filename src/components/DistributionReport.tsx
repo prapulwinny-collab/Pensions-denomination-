@@ -44,6 +44,55 @@ export default function DistributionReport({
         return formatCurrency(amt, selectedCurrency.symbol).replace(selectedCurrency.symbol, pdfSym);
       };
 
+      /**
+       * Strict text wrapper for jsPDF: guarantees words exceeding maxWidth
+       * are safely split across characters so text NEVER bleeds outside cell boundaries.
+       */
+      const wrapTextStrict = (docRef: jsPDF, text: string, maxWidth: number): string[] => {
+        if (!text) return [];
+        const paragraphs = String(text).split('\n');
+        const resultLines: string[] = [];
+
+        for (const para of paragraphs) {
+          if (!para.trim()) {
+            resultLines.push('');
+            continue;
+          }
+          const words = para.split(/\s+/);
+          const safeWords: string[] = [];
+
+          for (const word of words) {
+            if (!word) continue;
+            if (docRef.getTextWidth(word) <= maxWidth) {
+              safeWords.push(word);
+            } else {
+              // Word is wider than cell - break by characters
+              let currentChunk = '';
+              for (let i = 0; i < word.length; i++) {
+                const char = word[i];
+                if (docRef.getTextWidth(currentChunk + char) <= maxWidth) {
+                  currentChunk += char;
+                } else {
+                  if (currentChunk) safeWords.push(currentChunk);
+                  currentChunk = char;
+                }
+              }
+              if (currentChunk) safeWords.push(currentChunk);
+            }
+          }
+
+          const safeText = safeWords.join(' ');
+          const splitLines = docRef.splitTextToSize(safeText, maxWidth);
+          if (Array.isArray(splitLines)) {
+            resultLines.push(...splitLines);
+          } else {
+            resultLines.push(String(splitLines));
+          }
+        }
+
+        return resultLines;
+      };
+
       const doc = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
@@ -59,45 +108,45 @@ export default function DistributionReport({
         staff: 15,
         staffWidth: 48,
         pensions: 63,
-        pensionsWidth: 15,
-        target: 78,
+        pensionsWidth: 16,
+        target: 79,
         targetWidth: 26,
-        allocated: 104,
-        allocatedWidth: 26,
-        breakdown: 130,
-        breakdownWidth: 65,
+        allocated: 105,
+        allocatedWidth: 27,
+        breakdown: 132,
+        breakdownWidth: 63,
         tableWidth: 180,
       };
 
       // Header Helper for Schedule
-      const drawScheduleHeader = (pageNum: number) => {
+      const drawScheduleHeader = (page: number) => {
         doc.setFont('Helvetica', 'bold');
-        doc.setFontSize(16);
+        doc.setFontSize(15);
         doc.setTextColor(0, 0, 0);
         doc.text('DETAILED STAFF PAYOUT SCHEDULE', 15, currY);
         
         doc.setFont('Helvetica', 'normal');
-        doc.setFontSize(9);
-        doc.setTextColor(80, 80, 80);
-        doc.text(`Report Generated: ${formatDateDDMMYYYY()}`, 15, currY + 6);
-        doc.text(`Allocation Mode: ${isEquivalentMode ? 'Equivalent Division' : 'Greedy Division'}`, 15, currY + 11);
+        doc.setFontSize(8.5);
+        doc.setTextColor(70, 70, 70);
+        doc.text(`Report Generated: ${formatDateDDMMYYYY()}`, 15, currY + 5.5);
+        doc.text(`Allocation Mode: ${isEquivalentMode ? 'Equivalent Division' : 'Greedy Division'}${ensureAllDenominations ? ' • Variety Mode' : ''}`, 15, currY + 10.5);
         
-        if (pageNum > 1) {
+        if (page > 1) {
           doc.setFont('Helvetica', 'bold');
-          doc.text(`Page ${pageNum}`, 195, currY, { align: 'right' });
+          doc.text(`Page ${page}`, 195, currY, { align: 'right' });
         }
         
         // horizontal line below header
         doc.setDrawColor(0, 0, 0);
-        doc.setLineWidth(0.5);
-        doc.line(15, currY + 15, 195, currY + 15);
+        doc.setLineWidth(0.4);
+        doc.line(15, currY + 14, 195, currY + 14);
         
-        currY += 22;
+        currY += 20;
       };
 
       const drawTableHeader = () => {
         // Draw header background and strict table perimeter
-        doc.setFillColor(242, 244, 247);
+        doc.setFillColor(241, 245, 249);
         doc.setDrawColor(0, 0, 0);
         doc.setLineWidth(0.35);
         doc.rect(colX.staff, currY, colX.tableWidth, 8, 'FD');
@@ -112,6 +161,7 @@ export default function DistributionReport({
         doc.setFontSize(8);
         doc.setTextColor(0, 0, 0);
         
+        // Strict horizontal and vertical text orientation inside header cells
         doc.text('STAFF / FUNCTIONARY', colX.staff + 2.5, currY + 5.2);
         doc.text('PENSIONS', colX.pensions + colX.pensionsWidth / 2, currY + 5.2, { align: 'center' });
         doc.text('TARGET SHARE', colX.target + colX.targetWidth - 2.5, currY + 5.2, { align: 'right' });
@@ -135,18 +185,18 @@ export default function DistributionReport({
           ? activeDenoms.map(denom => `${pdfSym}${denom}×${alloc.notes[denom]}`).join(' , ')
           : 'None';
         
-        // Strict word wrap for all cell text to protect cell and table boundaries
-        const wrappedName = doc.splitTextToSize(f.name || 'Unnamed', colX.staffWidth - 4);
-        const wrappedNotes = f.notes ? doc.splitTextToSize('Note: ' + f.notes, colX.staffWidth - 4) : [];
-        const wrappedBreakdown = doc.splitTextToSize(breakdownStr, colX.breakdownWidth - 4);
+        // Strict word wrap with cell boundary enforcement
+        const wrappedName = wrapTextStrict(doc, f.name || 'Unnamed', colX.staffWidth - 5);
+        const wrappedNotes = f.notes ? wrapTextStrict(doc, 'Note: ' + f.notes, colX.staffWidth - 5) : [];
+        const wrappedBreakdown = wrapTextStrict(doc, breakdownStr, colX.breakdownWidth - 5);
 
         const col1Lines = wrappedName.length + (wrappedNotes.length > 0 ? wrappedNotes.length : 0);
         const col5Lines = wrappedBreakdown.length;
         const maxLines = Math.max(col1Lines, col5Lines, 1);
-        const rowHeight = Math.max(7.5, maxLines * 4 + 2.5);
+        const rowHeight = Math.max(8.0, maxLines * 4.0 + 3.0);
         
-        // Page boundary check: ensure whole row fits without crossing page bottom
-        if (currY + rowHeight > 275) {
+        // Page boundary check: ensure whole row fits within printable page bounds (A4 height = 297mm)
+        if (currY + rowHeight > 268) {
           doc.addPage();
           pageNum++;
           currY = 20;
@@ -154,8 +204,8 @@ export default function DistributionReport({
           drawTableHeader();
         }
         
-        // Draw strict row boundary box and cell divider lines
-        doc.setDrawColor(210, 214, 220);
+        // Draw strict row boundary box and vertical cell divider lines
+        doc.setDrawColor(200, 205, 215);
         doc.setLineWidth(0.2);
         doc.rect(colX.staff, currY, colX.tableWidth, rowHeight);
         
@@ -164,40 +214,48 @@ export default function DistributionReport({
         doc.line(colX.allocated, currY, colX.allocated, currY + rowHeight);
         doc.line(colX.breakdown, currY, colX.breakdown, currY + rowHeight);
 
-        // Col 1: Staff Name & Notes (Wrapped)
+        // Vertical centering reference for single-line numeric cells
+        const midY = currY + (rowHeight / 2) + 1.2;
+
+        // Col 1: Staff Name & Notes (Left-aligned, line-by-line wrapping)
         doc.setFont('Helvetica', 'bold');
         doc.setFontSize(8);
         doc.setTextColor(0, 0, 0);
-        wrappedName.forEach((line: string, idx: number) => {
-          doc.text(line, colX.staff + 2.5, currY + 4 + (idx * 3.8));
+        let staffLineY = currY + 4.5;
+        wrappedName.forEach((line: string) => {
+          doc.text(line, colX.staff + 2.5, staffLineY);
+          staffLineY += 3.8;
         });
         if (wrappedNotes.length > 0) {
           doc.setFont('Helvetica', 'oblique');
           doc.setFontSize(7);
           doc.setTextColor(110, 110, 110);
-          wrappedNotes.forEach((line: string, idx: number) => {
-            doc.text(line, colX.staff + 2.5, currY + 4 + ((wrappedName.length + idx) * 3.8));
+          wrappedNotes.forEach((line: string) => {
+            doc.text(line, colX.staff + 2.5, staffLineY);
+            staffLineY += 3.5;
           });
         }
         
-        // Col 2: Pensions (Centered)
+        // Col 2: Pensions (Centered horizontally and vertically)
         doc.setFont('Helvetica', 'normal');
         doc.setFontSize(8);
         doc.setTextColor(0, 0, 0);
-        doc.text(String(f.pensions || 1), colX.pensions + colX.pensionsWidth / 2, currY + 4.5, { align: 'center' });
+        doc.text(String(f.pensions || 1), colX.pensions + colX.pensionsWidth / 2, midY, { align: 'center' });
         
-        // Col 3: Target Share (Right-aligned)
-        doc.text(formatPdfCurrency(f.amount), colX.target + colX.targetWidth - 2.5, currY + 4.5, { align: 'right' });
+        // Col 3: Target Share (Right-aligned horizontally, centered vertically)
+        doc.text(formatPdfCurrency(f.amount), colX.target + colX.targetWidth - 2.5, midY, { align: 'right' });
         
-        // Col 4: Allocated Amt (Right-aligned)
+        // Col 4: Allocated Amt (Right-aligned horizontally, centered vertically)
         doc.setFont('Helvetica', 'bold');
-        doc.text(formatPdfCurrency(alloc.allocatedAmount), colX.allocated + colX.allocatedWidth - 2.5, currY + 4.5, { align: 'right' });
+        doc.text(formatPdfCurrency(alloc.allocatedAmount), colX.allocated + colX.allocatedWidth - 2.5, midY, { align: 'right' });
         
-        // Col 5: Denomination Breakdown (Wrapped)
+        // Col 5: Denomination Breakdown (Left-aligned, line-by-line wrapping)
         doc.setFont('Helvetica', 'normal');
         doc.setFontSize(7.5);
-        wrappedBreakdown.forEach((line: string, idx: number) => {
-          doc.text(line, colX.breakdown + 2.5, currY + 4 + (idx * 3.8));
+        let bdLineY = currY + 4.5;
+        wrappedBreakdown.forEach((line: string) => {
+          doc.text(line, colX.breakdown + 2.5, bdLineY);
+          bdLineY += 3.8;
         });
         
         currY += rowHeight;
@@ -210,7 +268,7 @@ export default function DistributionReport({
       }, 0);
 
       // Page boundary check for summary rows
-      if (currY + 16 > 275) {
+      if (currY + 16 > 268) {
         doc.addPage();
         pageNum++;
         currY = 20;
@@ -232,7 +290,7 @@ export default function DistributionReport({
       doc.text(formatPdfCurrency(totalAllocated), colX.allocated + colX.allocatedWidth - 2.5, currY + 5.2, { align: 'right' });
       doc.setFont('Helvetica', 'normal');
       doc.setFontSize(7.5);
-      doc.setTextColor(80, 80, 80);
+      doc.setTextColor(70, 70, 70);
       doc.text(`${activeFunctionaries.length} Active Staff Members`, colX.breakdown + 2.5, currY + 5.2);
       doc.setTextColor(0, 0, 0);
 
@@ -245,10 +303,10 @@ export default function DistributionReport({
           .map(denom => `${pdfSym}${denom}×${summary.leftoverNotes[denom]}`);
 
         const leftoverDetails = `Denominations in drawer: ${leftoverParts.join(', ')}`;
-        const wrappedLeftover = doc.splitTextToSize(leftoverDetails, colX.breakdownWidth - 4);
+        const wrappedLeftover = wrapTextStrict(doc, leftoverDetails, colX.breakdownWidth - 5);
         const leftoverHeight = Math.max(8, wrappedLeftover.length * 3.8 + 2.5);
 
-        if (currY + leftoverHeight > 275) {
+        if (currY + leftoverHeight > 268) {
           doc.addPage();
           pageNum++;
           currY = 20;
@@ -279,107 +337,174 @@ export default function DistributionReport({
         currY += leftoverHeight + 4;
       }
 
-      // Slips rendering helper
+      // Slips rendering helper: STRICT TABLE BOUNDARIES & CRISP CELL ORIENTATION
       const drawReceiptSlip = (f: Functionary, globalIndex: number, startY: number) => {
         const alloc = summary.allocations[f.id];
         if (!alloc) return;
         
-        const slipHeight = 82;
+        const slipHeight = 83;
         const startX = 15;
         const width = 180;
         
+        // 1. Slip Perimeter Boundary (dashed border for cutting guidance)
         doc.setDrawColor(0, 0, 0);
         doc.setLineWidth(0.3);
         doc.setLineDashPattern([2, 1.5], 0);
         doc.rect(startX, startY, width, slipHeight);
         doc.setLineDashPattern([], 0);
         
-        const padX = startX + 5;
-        const padY = startY + 6;
-        
+        // 2. Slip Header Band (startY + 2.5 to startY + 13.5)
         doc.setFont('Helvetica', 'bold');
         doc.setFontSize(10);
         doc.setTextColor(0, 0, 0);
-        doc.text('CASH PAYOUT RECEIPT', padX, padY);
+        doc.text('CASH PAYOUT RECEIPT', startX + 4, startY + 6.5);
         
         doc.setFont('Helvetica', 'normal');
         doc.setFontSize(7.5);
         doc.setTextColor(80, 80, 80);
-        doc.text(`Slip #${globalIndex + 1}  •  ${formatDateDDMMYYYY()}`, padX, padY + 4);
+        doc.text(`Slip #${globalIndex + 1}  •  ${formatDateDDMMYYYY()}`, startX + 4, startY + 10.5);
         
-        doc.setFont('Helvetica', 'normal');
-        doc.setFontSize(7.5);
-        doc.setTextColor(80, 80, 80);
-        doc.text('AMOUNT PAID', startX + width - 5, padY, { align: 'right' });
+        // Amount Paid Highlighted Badge Box with strict boundaries
+        doc.setFillColor(245, 247, 250);
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.25);
+        doc.rect(startX + 115, startY + 2.5, 61, 10, 'FD');
         
         doc.setFont('Helvetica', 'bold');
-        doc.setFontSize(12);
+        doc.setFontSize(6.5);
+        doc.setTextColor(90, 100, 115);
+        doc.text('AMOUNT PAID', startX + 118, startY + 6.0);
+        
+        doc.setFont('Helvetica', 'bold');
+        doc.setFontSize(10.5);
         doc.setTextColor(0, 0, 0);
-        doc.text(formatPdfCurrency(alloc.allocatedAmount), startX + width - 5, padY + 5.5, { align: 'right' });
+        doc.text(formatPdfCurrency(alloc.allocatedAmount), startX + 173, startY + 9.5, { align: 'right' });
         
-        doc.setDrawColor(180, 180, 180);
-        doc.setLineWidth(0.15);
-        doc.line(padX, padY + 7, startX + width - 5, padY + 7);
+        // Horizontal divider separating header from tables
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.3);
+        doc.line(startX + 4, startY + 14, startX + width - 4, startY + 14);
         
-        const gridY = padY + 12;
-        doc.setFont('Helvetica', 'normal');
-        doc.setFontSize(7);
-        doc.setTextColor(100, 100, 100);
-        doc.text('PAID TO (FUNCTIONARY):', padX, gridY);
-        doc.text('NO OF PENSIONS:', padX + 70, gridY, { align: 'center' });
-        doc.text('TARGET SHARE:', startX + width - 5, gridY, { align: 'right' });
+        // 3. STRICT FUNCTIONARY DETAILS TABLE (startY + 15.5 to startY + 29.5, height 14mm)
+        // Table Width: 172mm (startX + 4 = 19mm to startX + 176 = 191mm)
+        // Col A: 19 to 111 (92mm) -> Paid To
+        // Col B: 111 to 149 (38mm) -> No of Pensions
+        // Col C: 149 to 191 (42mm) -> Target Share
+        const tblX = startX + 4;
+        const tblW = width - 8; // 172mm
+        const divB = tblX + 92; // 111mm
+        const divC = divB + 38; // 149mm
         
+        // Header Row (height 4.5mm)
+        doc.setFillColor(241, 245, 249);
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.25);
+        doc.rect(tblX, startY + 15.5, tblW, 4.5, 'FD');
+        doc.line(divB, startY + 15.5, divB, startY + 20);
+        doc.line(divC, startY + 15.5, divC, startY + 20);
+        
+        doc.setFont('Helvetica', 'bold');
+        doc.setFontSize(6.5);
+        doc.setTextColor(0, 0, 0);
+        doc.text('PAID TO (FUNCTIONARY)', tblX + 2.5, startY + 18.7);
+        doc.text('NO OF PENSIONS', divB + 19, startY + 18.7, { align: 'center' });
+        doc.text('TARGET SHARE', tblX + tblW - 2.5, startY + 18.7, { align: 'right' });
+        
+        // Value Row (height 9.5mm)
+        doc.rect(tblX, startY + 20, tblW, 9.5);
+        doc.line(divB, startY + 20, divB, startY + 29.5);
+        doc.line(divC, startY + 20, divC, startY + 29.5);
+        
+        // Col A: Wrapped Name & Notes
+        const wrappedSlipName = wrapTextStrict(doc, f.name || 'Unnamed', 87);
+        const wrappedSlipNotes = f.notes ? wrapTextStrict(doc, '(' + f.notes + ')', 87) : [];
+        
+        doc.setFont('Helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(0, 0, 0);
+        if (wrappedSlipName.length === 1 && wrappedSlipNotes.length === 0) {
+          doc.text(wrappedSlipName[0], tblX + 2.5, startY + 26);
+        } else {
+          doc.text(wrappedSlipName[0], tblX + 2.5, startY + 24.2);
+          if (wrappedSlipName.length > 1) {
+            doc.text(wrappedSlipName[1], tblX + 2.5, startY + 27.8);
+          } else if (wrappedSlipNotes.length > 0) {
+            doc.setFont('Helvetica', 'oblique');
+            doc.setFontSize(6.5);
+            doc.setTextColor(90, 90, 90);
+            doc.text(wrappedSlipNotes[0], tblX + 2.5, startY + 27.8);
+          }
+        }
+        
+        // Col B: Pensions Count (Centered)
         doc.setFont('Helvetica', 'bold');
         doc.setFontSize(8.5);
         doc.setTextColor(0, 0, 0);
-        doc.text(f.name, padX, gridY + 4);
-        doc.text(String(f.pensions || 1), padX + 70, gridY + 4, { align: 'center' });
-        doc.text(formatPdfCurrency(f.amount), startX + width - 5, gridY + 4, { align: 'right' });
+        doc.text(String(f.pensions || 1), divB + 19, startY + 26, { align: 'center' });
         
-        const boxY = gridY + 7;
-        const boxHeight = 15;
+        // Col C: Target Share (Right-aligned)
+        doc.setFont('Helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.text(formatPdfCurrency(f.amount), tblX + tblW - 2.5, startY + 26, { align: 'right' });
+        
+        // 4. STRICT DENOMINATION BREAKDOWN TABLE (startY + 31 to startY + 47.5, height 16.5mm)
+        // Header
+        doc.setFillColor(248, 250, 252);
         doc.setDrawColor(0, 0, 0);
-        doc.setLineWidth(0.2);
-        doc.rect(padX, boxY, width - 10, boxHeight);
+        doc.setLineWidth(0.25);
+        doc.rect(tblX, startY + 31, tblW, 4.5, 'FD');
         
         doc.setFont('Helvetica', 'bold');
-        doc.setFontSize(7);
+        doc.setFontSize(6.5);
         doc.setTextColor(0, 0, 0);
-        doc.text('DENOMINATION BREAKDOWN:', padX + 3, boxY + 3.5);
+        doc.text('DENOMINATION BREAKDOWN (CASH HANDOVER)', tblX + 2.5, startY + 34.2);
+        
+        // Content cell with strict boundary
+        doc.rect(tblX, startY + 35.5, tblW, 12);
         
         const activeDenoms = denominations.filter(denom => (alloc.notes[denom] || 0) > 0);
         const breakdownParts = activeDenoms.map(denom => {
           const count = alloc.notes[denom] || 0;
           return `${pdfSym}${denom} × ${count} = ${formatPdfCurrency(count * denom)}`;
         });
-        
         const breakdownFullStr = breakdownParts.length > 0 ? breakdownParts.join('   •   ') : 'None';
+        const wrappedBreakdownBox = wrapTextStrict(doc, breakdownFullStr, tblW - 6);
         
         doc.setFont('Helvetica', 'normal');
         doc.setFontSize(7.5);
         doc.setTextColor(0, 0, 0);
-        
-        const wrappedBreakdownBox = doc.splitTextToSize(breakdownFullStr, width - 16);
-        for (let l = 0; l < Math.min(2, wrappedBreakdownBox.length); l++) {
-          doc.text(wrappedBreakdownBox[l], padX + 3, boxY + 7.5 + (l * 3.5));
+        if (wrappedBreakdownBox.length === 1) {
+          doc.text(wrappedBreakdownBox[0], tblX + 2.5, startY + 42.5);
+        } else {
+          wrappedBreakdownBox.slice(0, 2).forEach((line, lIdx) => {
+            doc.text(line, tblX + 2.5, startY + 40.0 + (lIdx * 4.2));
+          });
         }
         
-        const returnY = boxY + boxHeight + 4;
-        doc.setFont('Helvetica', 'bold');
-        doc.setFontSize(7.5);
-        doc.text('Number of undisbursed pensions: ______', padX, returnY);
-        doc.text('Returned amount: ________________________', padX + 75, returnY);
-        
-        const sigY = returnY + 11;
-        doc.setDrawColor(0, 0, 0);
-        doc.setLineWidth(0.25);
-        doc.line(padX + 5, sigY, padX + 55, sigY);
-        doc.line(startX + width - 60, sigY, startX + width - 10, sigY);
+        // 5. STRICT RETURN & RECONCILIATION TABLE (startY + 49 to startY + 57.5, height 8.5mm)
+        doc.rect(tblX, startY + 49, tblW, 8.5);
+        doc.line(tblX + 86, startY + 49, tblX + 86, startY + 57.5);
         
         doc.setFont('Helvetica', 'bold');
+        doc.setFontSize(7);
+        doc.setTextColor(0, 0, 0);
+        doc.text('Undisbursed Pensions:  [          ]', tblX + 3, startY + 54.5);
+        doc.text('Cash Returned Amount:  [                            ]', tblX + 89, startY + 54.5);
+        
+        // 6. STRICT SIGNATURE TABLE (startY + 59 to startY + 79, height 20mm)
+        doc.rect(tblX, startY + 59, tblW, 20);
+        doc.line(tblX + 86, startY + 59, tblX + 86, startY + 79);
+        
+        // Left signature box: Authorized Signatory
+        doc.setLineWidth(0.2);
+        doc.line(tblX + 8, startY + 71, tblX + 78, startY + 71);
+        doc.setFont('Helvetica', 'bold');
         doc.setFontSize(7.5);
-        doc.text('Authorized Signatory', padX + 30, sigY + 3, { align: 'center' });
-        doc.text("Receiver's Signature", startX + width - 35, sigY + 3, { align: 'center' });
+        doc.text('Authorized Signatory', tblX + 43, startY + 75.5, { align: 'center' });
+        
+        // Right signature box: Receiver's Signature
+        doc.line(tblX + 94, startY + 71, tblX + 164, startY + 71);
+        doc.text("Receiver's Signature", tblX + 129, startY + 75.5, { align: 'center' });
       };
 
       const slipsPerPage = 3;
@@ -392,9 +517,26 @@ export default function DistributionReport({
         
         chunk.forEach((f, i) => {
           const globalIndex = startIdx + i;
-          const slipStartY = 10 + (i * 87);
+          const slipStartY = 12 + (i * 88);
           drawReceiptSlip(f, globalIndex, slipStartY);
         });
+      }
+
+      // Add unified page numbers and footer boundary across ALL generated pages
+      const totalPages = doc.getNumberOfPages();
+      for (let p = 1; p <= totalPages; p++) {
+        doc.setPage(p);
+        doc.setDrawColor(200, 205, 215);
+        doc.setLineWidth(0.2);
+        doc.line(15, 286, 195, 286);
+        
+        doc.setFont('Helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(110, 110, 110);
+        const footerLabel = p <= pageNum ? 'Detailed Staff Payout Schedule' : 'Cash Payout Receipts';
+        doc.text(`Cash Distribution System • ${footerLabel}`, 15, 290.5);
+        doc.setFont('Helvetica', 'bold');
+        doc.text(`Page ${p} of ${totalPages}`, 195, 290.5, { align: 'right' });
       }
 
       setPdfProgress('Saving...');

@@ -355,6 +355,54 @@ export default function HistoryDashboard({
     [targetLabel]: targetRecord?.denominationBreakdown[d] || 0,
   }));
 
+  /**
+   * Strict text wrapper for jsPDF: guarantees words exceeding maxWidth
+   * are safely split across characters so text NEVER bleeds outside cell boundaries.
+   */
+  const wrapTextStrict = (docRef: jsPDF, text: string, maxWidth: number): string[] => {
+    if (!text) return [];
+    const paragraphs = String(text).split('\n');
+    const resultLines: string[] = [];
+
+    for (const para of paragraphs) {
+      if (!para.trim()) {
+        resultLines.push('');
+        continue;
+      }
+      const words = para.split(/\s+/);
+      const safeWords: string[] = [];
+
+      for (const word of words) {
+        if (!word) continue;
+        if (docRef.getTextWidth(word) <= maxWidth) {
+          safeWords.push(word);
+        } else {
+          let currentChunk = '';
+          for (let i = 0; i < word.length; i++) {
+            const char = word[i];
+            if (docRef.getTextWidth(currentChunk + char) <= maxWidth) {
+              currentChunk += char;
+            } else {
+              if (currentChunk) safeWords.push(currentChunk);
+              currentChunk = char;
+            }
+          }
+          if (currentChunk) safeWords.push(currentChunk);
+        }
+      }
+
+      const safeText = safeWords.join(' ');
+      const splitLines = docRef.splitTextToSize(safeText, maxWidth);
+      if (Array.isArray(splitLines)) {
+        resultLines.push(...splitLines);
+      } else {
+        resultLines.push(String(splitLines));
+      }
+    }
+
+    return resultLines;
+  };
+
   // Download Historical Comparative PDF Report
   const handleDownloadComparativePDF = () => {
     if (!baseRecord || !targetRecord || !diffs) return;
@@ -370,10 +418,10 @@ export default function HistoryDashboard({
       doc.text('HISTORICAL ALLOCATION & DIFFERENCE REPORT', 15, currY);
 
       doc.setFont('Helvetica', 'normal');
-      doc.setFontSize(9);
+      doc.setFontSize(8.5);
       doc.setTextColor(80, 80, 80);
-      doc.text(`Comparative Period: ${baseRecord.monthYear} vs ${targetRecord.monthYear}`, 15, currY + 6);
-      doc.text(`Generated: ${formatDateDDMMYYYY()}`, 15, currY + 11);
+      doc.text(`Comparative Period: ${baseRecord.monthYear} vs ${targetRecord.monthYear}`, 15, currY + 5.5);
+      doc.text(`Generated: ${formatDateDDMMYYYY()}`, 15, currY + 10.5);
 
       if (pageNum > 1) {
         doc.setFont('Helvetica', 'bold');
@@ -381,9 +429,9 @@ export default function HistoryDashboard({
       }
 
       doc.setDrawColor(0, 0, 0);
-      doc.setLineWidth(0.5);
-      doc.line(15, currY + 15, 195, currY + 15);
-      currY += 22;
+      doc.setLineWidth(0.4);
+      doc.line(15, currY + 14, 195, currY + 14);
+      currY += 20;
     };
 
     drawCompHeader();
@@ -432,7 +480,7 @@ export default function HistoryDashboard({
       currY += 6;
 
       // Header box with strict perimeter and cell dividers
-      doc.setFillColor(242, 244, 247);
+      doc.setFillColor(241, 245, 249);
       doc.setDrawColor(0, 0, 0);
       doc.setLineWidth(0.35);
       doc.rect(colVar.staff, currY, colVar.totalW, 8, 'FD');
@@ -455,11 +503,11 @@ export default function HistoryDashboard({
     drawVarianceTableHeader();
 
     diffs.staffDiffList.forEach(s => {
-      const wrappedName = doc.splitTextToSize(s.name || 'Unnamed', colVar.staffW - 4);
-      const rowHeight = Math.max(7.5, wrappedName.length * 4 + 2);
+      const wrappedName = wrapTextStrict(doc, s.name || 'Unnamed', colVar.staffW - 5);
+      const rowHeight = Math.max(8.0, wrappedName.length * 4.0 + 3.0);
 
       // Page boundary awareness
-      if (currY + rowHeight > 275) {
+      if (currY + rowHeight > 268) {
         doc.addPage();
         pageNum++;
         currY = 20;
@@ -468,7 +516,7 @@ export default function HistoryDashboard({
       }
 
       // Draw strict row box and vertical cell boundaries
-      doc.setDrawColor(210, 214, 220);
+      doc.setDrawColor(200, 205, 215);
       doc.setLineWidth(0.2);
       doc.rect(colVar.staff, currY, colVar.totalW, rowHeight);
 
@@ -477,23 +525,33 @@ export default function HistoryDashboard({
       doc.line(colVar.diff, currY, colVar.diff, currY + rowHeight);
       doc.line(colVar.pct, currY, colVar.pct, currY + rowHeight);
 
+      // Vertical centering reference for single-line numeric cells
+      const midY = currY + (rowHeight / 2) + 1.2;
+
+      // Col 1: Staff Name (Left-aligned, line-by-line wrapping)
       doc.setFont('Helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(0, 0, 0);
-      wrappedName.forEach((line: string, idx: number) => {
-        doc.text(line, colVar.staff + 2.5, currY + 4.5 + (idx * 3.8));
+      let staffY = currY + 4.5;
+      wrappedName.forEach((line: string) => {
+        doc.text(line, colVar.staff + 2.5, staffY);
+        staffY += 3.8;
       });
 
+      // Col 2: Base Month (Right-aligned, centered vertically)
       doc.setFont('Helvetica', 'normal');
-      doc.text(formatPdfCurrency(s.baseAmount), colVar.base + colVar.baseW - 2.5, currY + 4.5, { align: 'right' });
-      doc.text(formatPdfCurrency(s.targetAmount), colVar.target + colVar.targetW - 2.5, currY + 4.5, { align: 'right' });
+      doc.text(formatPdfCurrency(s.baseAmount), colVar.base + colVar.baseW - 2.5, midY, { align: 'right' });
 
+      // Col 3: Target Month (Right-aligned, centered vertically)
+      doc.text(formatPdfCurrency(s.targetAmount), colVar.target + colVar.targetW - 2.5, midY, { align: 'right' });
+
+      // Col 4: Variance & Col 5: % Change (Right-aligned, centered vertically)
       const vSign = s.diffAmt >= 0 ? '+' : '';
       if (s.diffAmt > 0) doc.setTextColor(20, 120, 70);
       else if (s.diffAmt < 0) doc.setTextColor(190, 40, 40);
       else doc.setTextColor(80, 80, 80);
-      doc.text(`${vSign}${formatPdfCurrency(s.diffAmt)}`, colVar.diff + colVar.diffW - 2.5, currY + 4.5, { align: 'right' });
-      doc.text(`${vSign}${s.pctChange.toFixed(1)}%`, colVar.pct + colVar.pctW - 2.5, currY + 4.5, { align: 'right' });
+      doc.text(`${vSign}${formatPdfCurrency(s.diffAmt)}`, colVar.diff + colVar.diffW - 2.5, midY, { align: 'right' });
+      doc.text(`${vSign}${s.pctChange.toFixed(1)}%`, colVar.pct + colVar.pctW - 2.5, midY, { align: 'right' });
       doc.setTextColor(0, 0, 0);
 
       currY += rowHeight;
@@ -501,7 +559,7 @@ export default function HistoryDashboard({
 
     // Denomination Shift Section
     currY += 8;
-    if (currY + 40 > 275) {
+    if (currY + 40 > 268) {
       doc.addPage();
       pageNum++;
       currY = 20;
@@ -527,7 +585,7 @@ export default function HistoryDashboard({
       doc.text('DENOMINATION NOTE MIX SHIFT', 15, currY);
       currY += 6;
 
-      doc.setFillColor(242, 244, 247);
+      doc.setFillColor(241, 245, 249);
       doc.setDrawColor(0, 0, 0);
       doc.setLineWidth(0.35);
       doc.rect(colDenom.denom, currY, colDenom.totalW, 8, 'FD');
@@ -548,8 +606,8 @@ export default function HistoryDashboard({
     drawDenomShiftHeader();
 
     diffs.denomDiffs.forEach(d => {
-      const rowHeight = 7;
-      if (currY + rowHeight > 275) {
+      const rowHeight = 7.5;
+      if (currY + rowHeight > 268) {
         doc.addPage();
         pageNum++;
         currY = 20;
@@ -557,7 +615,7 @@ export default function HistoryDashboard({
         drawDenomShiftHeader();
       }
 
-      doc.setDrawColor(210, 214, 220);
+      doc.setDrawColor(200, 205, 215);
       doc.setLineWidth(0.2);
       doc.rect(colDenom.denom, currY, colDenom.totalW, rowHeight);
 
@@ -565,23 +623,40 @@ export default function HistoryDashboard({
       doc.line(colDenom.target, currY, colDenom.target, currY + rowHeight);
       doc.line(colDenom.diff, currY, colDenom.diff, currY + rowHeight);
 
+      const midY = currY + 4.8;
       doc.setFont('Helvetica', 'bold');
       doc.setFontSize(8);
-      doc.text(`${pdfSym} ${d.denom}`, colDenom.denom + 2.5, currY + 4.8);
+      doc.text(`${pdfSym} ${d.denom}`, colDenom.denom + 2.5, midY);
 
       doc.setFont('Helvetica', 'normal');
-      doc.text(`${d.baseNotes} notes`, colDenom.base + colDenom.baseW - 2.5, currY + 4.8, { align: 'right' });
-      doc.text(`${d.targetNotes} notes`, colDenom.target + colDenom.targetW - 2.5, currY + 4.8, { align: 'right' });
+      doc.text(`${d.baseNotes} notes`, colDenom.base + colDenom.baseW - 2.5, midY, { align: 'right' });
+      doc.text(`${d.targetNotes} notes`, colDenom.target + colDenom.targetW - 2.5, midY, { align: 'right' });
 
       const nSign = d.diffNotes >= 0 ? '+' : '';
       if (d.diffNotes > 0) doc.setTextColor(20, 120, 70);
       else if (d.diffNotes < 0) doc.setTextColor(190, 40, 40);
       else doc.setTextColor(80, 80, 80);
-      doc.text(`${nSign}${d.diffNotes} notes`, colDenom.diff + colDenom.diffW - 2.5, currY + 4.8, { align: 'right' });
+      doc.text(`${nSign}${d.diffNotes} notes`, colDenom.diff + colDenom.diffW - 2.5, midY, { align: 'right' });
       doc.setTextColor(0, 0, 0);
 
       currY += rowHeight;
     });
+
+    // Add unified page numbers and footer boundary across ALL generated pages
+    const totalPages = doc.getNumberOfPages();
+    for (let p = 1; p <= totalPages; p++) {
+      doc.setPage(p);
+      doc.setDrawColor(200, 205, 215);
+      doc.setLineWidth(0.2);
+      doc.line(15, 286, 195, 286);
+      
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(110, 110, 110);
+      doc.text('Cash Distribution System • Historical Variance Report', 15, 290.5);
+      doc.setFont('Helvetica', 'bold');
+      doc.text(`Page ${p} of ${totalPages}`, 195, 290.5, { align: 'right' });
+    }
 
     doc.save(`Cash_Allocation_Difference_Report_${baseRecord.monthYear.replace(/\s+/g, '_')}_vs_${targetRecord.monthYear.replace(/\s+/g, '_')}.pdf`);
   };
@@ -599,10 +674,10 @@ export default function HistoryDashboard({
       doc.text(`MONTHLY CASH DISTRIBUTION LEDGER - ${record.monthYear.toUpperCase()}`, 15, currY);
 
       doc.setFont('Helvetica', 'normal');
-      doc.setFontSize(9);
+      doc.setFontSize(8.5);
       doc.setTextColor(80, 80, 80);
-      doc.text(`Archived Date: ${new Date(record.timestamp).toLocaleDateString()}`, 15, currY + 6);
-      doc.text(`Allocation Strategy: ${record.strategyUsed}`, 15, currY + 11);
+      doc.text(`Archived Date: ${new Date(record.timestamp).toLocaleDateString()}`, 15, currY + 5.5);
+      doc.text(`Allocation Strategy: ${record.strategyUsed}`, 15, currY + 10.5);
 
       if (pageNum > 1) {
         doc.setFont('Helvetica', 'bold');
@@ -610,9 +685,9 @@ export default function HistoryDashboard({
       }
 
       doc.setDrawColor(0, 0, 0);
-      doc.setLineWidth(0.5);
-      doc.line(15, currY + 15, 195, currY + 15);
-      currY += 22;
+      doc.setLineWidth(0.4);
+      doc.line(15, currY + 14, 195, currY + 14);
+      currY += 20;
     };
 
     drawSingleHeader();
@@ -645,7 +720,7 @@ export default function HistoryDashboard({
     };
 
     const drawSingleTableHeader = () => {
-      doc.setFillColor(242, 244, 247);
+      doc.setFillColor(241, 245, 249);
       doc.setDrawColor(0, 0, 0);
       doc.setLineWidth(0.35);
       doc.rect(colSingle.staff, currY, colSingle.totalW, 8, 'FD');
@@ -675,13 +750,13 @@ export default function HistoryDashboard({
 
       const notesStr = notesParts.join('  ') || 'None';
 
-      const wrappedName = doc.splitTextToSize(f.name || 'Unnamed', colSingle.staffW - 4);
-      const wrappedBreakdown = doc.splitTextToSize(notesStr, colSingle.breakdownW - 4);
+      const wrappedName = wrapTextStrict(doc, f.name || 'Unnamed', colSingle.staffW - 5);
+      const wrappedBreakdown = wrapTextStrict(doc, notesStr, colSingle.breakdownW - 5);
 
       const maxLines = Math.max(wrappedName.length, wrappedBreakdown.length, 1);
-      const rowHeight = Math.max(7.5, maxLines * 4 + 2);
+      const rowHeight = Math.max(8.0, maxLines * 4.0 + 3.0);
 
-      if (currY + rowHeight > 275) {
+      if (currY + rowHeight > 268) {
         doc.addPage();
         pageNum++;
         currY = 20;
@@ -689,7 +764,7 @@ export default function HistoryDashboard({
         drawSingleTableHeader();
       }
 
-      doc.setDrawColor(210, 214, 220);
+      doc.setDrawColor(200, 205, 215);
       doc.setLineWidth(0.2);
       doc.rect(colSingle.staff, currY, colSingle.totalW, rowHeight);
 
@@ -697,27 +772,53 @@ export default function HistoryDashboard({
       doc.line(colSingle.amount, currY, colSingle.amount, currY + rowHeight);
       doc.line(colSingle.breakdown, currY, colSingle.breakdown, currY + rowHeight);
 
+      const midY = currY + (rowHeight / 2) + 1.2;
+
+      // Col 1: Staff Name (Left-aligned, wrapped)
       doc.setFont('Helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(0, 0, 0);
-      wrappedName.forEach((line: string, idx: number) => {
-        doc.text(line, colSingle.staff + 2.5, currY + 4.5 + (idx * 3.8));
+      let staffY = currY + 4.5;
+      wrappedName.forEach((line: string) => {
+        doc.text(line, colSingle.staff + 2.5, staffY);
+        staffY += 3.8;
       });
 
+      // Col 2: Pensions (Centered horizontally and vertically)
       doc.setFont('Helvetica', 'normal');
-      doc.text(`${f.pensionCount}`, colSingle.pensions + colSingle.pensionsW / 2, currY + 4.5, { align: 'center' });
+      doc.text(`${f.pensionCount}`, colSingle.pensions + colSingle.pensionsW / 2, midY, { align: 'center' });
 
+      // Col 3: Amount Paid (Right-aligned horizontally, centered vertically)
       doc.setFont('Helvetica', 'bold');
-      doc.text(formatPdfCurrency(f.amount), colSingle.amount + colSingle.amountW - 2.5, currY + 4.5, { align: 'right' });
+      doc.text(formatPdfCurrency(f.amount), colSingle.amount + colSingle.amountW - 2.5, midY, { align: 'right' });
 
+      // Col 4: Breakdown (Left-aligned, wrapped)
       doc.setFont('Helvetica', 'normal');
       doc.setFontSize(7.5);
-      wrappedBreakdown.forEach((line: string, idx: number) => {
-        doc.text(line, colSingle.breakdown + 2.5, currY + 4.5 + (idx * 3.8));
+      let bdY = currY + 4.5;
+      wrappedBreakdown.forEach((line: string) => {
+        doc.text(line, colSingle.breakdown + 2.5, bdY);
+        bdY += 3.8;
       });
 
       currY += rowHeight;
     });
+
+    // Add unified page numbers and footer boundary across ALL generated pages
+    const totalPages = doc.getNumberOfPages();
+    for (let p = 1; p <= totalPages; p++) {
+      doc.setPage(p);
+      doc.setDrawColor(200, 205, 215);
+      doc.setLineWidth(0.2);
+      doc.line(15, 286, 195, 286);
+      
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(110, 110, 110);
+      doc.text(`Cash Distribution System • Archived Ledger (${record.monthYear})`, 15, 290.5);
+      doc.setFont('Helvetica', 'bold');
+      doc.text(`Page ${p} of ${totalPages}`, 195, 290.5, { align: 'right' });
+    }
 
     doc.save(`Archived_Cash_Distribution_${record.monthYear.replace(/\s+/g, '_')}.pdf`);
   };
