@@ -5,12 +5,14 @@ import { formatCurrency } from '../utils';
 interface CashDrawerProps {
   selectedCurrency: Currency;
   stock: DenominationStock;
+  leftoverStock?: DenominationStock;
   onUpdateStock: (stock: DenominationStock) => void;
 }
 
 export default function CashDrawer({
   selectedCurrency,
   stock,
+  leftoverStock,
   onUpdateStock,
 }: CashDrawerProps) {
   const denominations = selectedCurrency.denominations;
@@ -96,6 +98,17 @@ export default function CashDrawer({
                     <div className="text-xs font-black text-slate-900 dark:text-white font-mono">
                       {formatCurrency(value, selectedCurrency.symbol)}
                     </div>
+                    {leftoverStock !== undefined && count > 0 && (
+                      <div className="text-[10px] font-mono mt-0.5 flex items-center gap-1 font-bold">
+                        <span className={(leftoverStock[denom] || 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400 dark:text-slate-500'}>
+                          {leftoverStock[denom] || 0} left
+                        </span>
+                        <span className="text-slate-300 dark:text-slate-600 font-normal">•</span>
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          {Math.max(0, count - (leftoverStock[denom] || 0))} used
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 

@@ -454,6 +454,7 @@ export default function App() {
             <CashDrawer
               selectedCurrency={selectedCurrency}
               stock={stock}
+              leftoverStock={distributionSummary.leftoverNotes}
               onUpdateStock={setStock}
             />
           </div>

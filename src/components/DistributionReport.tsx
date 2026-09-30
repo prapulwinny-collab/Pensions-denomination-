@@ -188,6 +188,36 @@ export default function DistributionReport({
       doc.setLineWidth(0.4);
       doc.line(15, currY + 7, 195, currY + 7);
 
+      if (!isUnlimited && summary.unallocatedCash > 0) {
+        currY += 10;
+        if (currY + 14 > 275) {
+          doc.addPage();
+          pageNum++;
+          currY = 20;
+          drawScheduleHeader(pageNum);
+        }
+        const leftoverParts = denominations
+          .filter(denom => (summary.leftoverNotes[denom] || 0) > 0)
+          .map(denom => `${pdfSym}${denom}×${summary.leftoverNotes[denom]}`);
+
+        doc.setFont('Helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(0, 0, 0);
+        doc.text('Leftover in Drawer:', 15, currY + 3);
+        doc.text(formatPdfCurrency(summary.unallocatedCash), 125, currY + 3, { align: 'right' });
+
+        doc.setFont('Helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(90, 90, 90);
+        doc.text(`Denominations remaining in drawer: ${leftoverParts.join(', ')}`, 15, currY + 7);
+        doc.setTextColor(0, 0, 0);
+
+        doc.setDrawColor(180, 180, 180);
+        doc.setLineWidth(0.2);
+        doc.line(15, currY + 9, 195, currY + 9);
+        currY += 8;
+      }
+
       // Slips rendering helper
       const drawReceiptSlip = (f: Functionary, globalIndex: number, startY: number) => {
         const alloc = summary.allocations[f.id];
@@ -393,38 +423,45 @@ export default function DistributionReport({
 
   const hasAnyOverrides = Object.keys(manualOverrides).length > 0;
 
+  const leftoverDenoms = denominations.filter(d => (summary.leftoverNotes[d] || 0) > 0);
+  const totalLeftoverNotes = leftoverDenoms.reduce((sum, d) => sum + (summary.leftoverNotes[d] || 0), 0);
+
   return (
     <div id="distribution-report-container">
       {/* On-Screen Interactive Report (Hidden in print) */}
       <div className="space-y-6 no-print">
         {/* 1. Metric Cards Row */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4" id="metrics-row">
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs dark:border-slate-800 transition-all hover:shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block font-display dark:text-slate-400">
-                Target Payout Total
+          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs dark:border-slate-800 transition-all hover:shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block font-display dark:text-slate-400">
+                  Target Payout Total
+                </span>
+                <span className="w-2 h-2 rounded-full bg-indigo-500" />
+              </div>
+              <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-display mt-2 block">
+                {formatCurrency(totalPayout, selectedCurrency.symbol)}
               </span>
-              <span className="w-2 h-2 rounded-full bg-indigo-500" />
             </div>
-            <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-display mt-2 block">
-              {formatCurrency(totalPayout, selectedCurrency.symbol)}
-            </span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold mt-1 block font-sans">
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold mt-2 block font-sans pt-2 border-t border-slate-100 dark:border-slate-800/80">
               Requested by {functionaries.length} staff
             </span>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs dark:border-slate-800 transition-all hover:shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block font-display dark:text-slate-400">
-                Allocated Cash
+          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs dark:border-slate-800 transition-all hover:shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block font-display dark:text-slate-400">
+                  Allocated Cash
+                </span>
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              </div>
+              <span className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 font-display mt-2 block">
+                {formatCurrency(summary.totalAllocated, selectedCurrency.symbol)}
               </span>
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
             </div>
-            <span className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 font-display mt-2 block">
-              {formatCurrency(summary.totalAllocated, selectedCurrency.symbol)}
-            </span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold mt-1 block font-sans flex items-center gap-1">
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold mt-2 block font-sans flex items-center gap-1 pt-2 border-t border-slate-100 dark:border-slate-800/80">
               <CheckCircle2 className="w-3 h-3 text-emerald-500 inline shrink-0" />
               {totalPayout > 0 ? `${Math.round((summary.totalAllocated / totalPayout) * 100)}% Fulfilled` : '0%'}
             </span>
@@ -432,33 +469,76 @@ export default function DistributionReport({
 
           {!isUnlimited ? (
             <>
-              <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs dark:border-slate-800 transition-all hover:shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block font-display dark:text-slate-400">
-                    Leftover in Drawer
-                  </span>
-                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+              <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs dark:border-slate-800 transition-all hover:shadow-sm flex flex-col justify-between" id="metric-leftover-card">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block font-display dark:text-slate-400">
+                      Leftover in Drawer
+                    </span>
+                    <span className={`w-2 h-2 rounded-full ${summary.unallocatedCash > 0 ? 'bg-amber-500 ring-4 ring-amber-500/20' : 'bg-slate-300 dark:bg-slate-700'}`} />
+                  </div>
+                  <div className="flex items-baseline justify-between gap-1 mt-2">
+                    <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-display block">
+                      {formatCurrency(summary.unallocatedCash, selectedCurrency.symbol)}
+                    </span>
+                    {totalLeftoverNotes > 0 && (
+                      <span className="text-[11px] font-extrabold font-mono text-amber-600 dark:text-amber-400">
+                        {totalLeftoverNotes} {totalLeftoverNotes === 1 ? 'note' : 'notes'}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-display mt-2 block">
-                  {formatCurrency(summary.unallocatedCash, selectedCurrency.symbol)}
-                </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold mt-1 block font-sans">
-                  Undistributed in drawer
-                </span>
+
+                <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                  {leftoverDenoms.length > 0 ? (
+                    <div>
+                      <div className="text-[9px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                        <span>Denominations Left:</span>
+                        <span className="text-slate-400 dark:text-slate-500 font-sans font-semibold">
+                          {leftoverDenoms.length} {leftoverDenoms.length === 1 ? 'type' : 'types'}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-0.5 custom-scrollbar">
+                        {leftoverDenoms.map(denom => {
+                          const count = summary.leftoverNotes[denom] || 0;
+                          const denomTotal = count * denom;
+                          return (
+                            <div
+                              key={denom}
+                              title={`${count} bill${count > 1 ? 's' : ''} of ${selectedCurrency.symbol}${denom} = ${formatCurrency(denomTotal, selectedCurrency.symbol)}`}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black font-mono border transition-all ${getBillColor(denom)}`}
+                            >
+                              <span>{selectedCurrency.symbol}{denom}</span>
+                              <span className="opacity-40 font-sans font-bold text-[9px]">×</span>
+                              <span>{count}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-500 py-0.5">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
+                      <span>0 notes left • All cash allocated</span>
+                    </div>
+                  )}
+                </div>
               </div>
 
-              <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs dark:border-slate-800 transition-all hover:shadow-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block font-display dark:text-slate-400">
-                    Cash Shortfall
+              <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs dark:border-slate-800 transition-all hover:shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block font-display dark:text-slate-400">
+                      Cash Shortfall
+                    </span>
+                    <span className={`w-2 h-2 rounded-full ${summary.unpaidPayout > 0 ? 'bg-rose-500 animate-pulse' : 'bg-slate-300 dark:bg-slate-700'}`} />
+                  </div>
+                  <span className={`text-xl sm:text-2xl font-black font-display mt-2 block ${summary.unpaidPayout > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400 dark:text-slate-500'}`}>
+                    {formatCurrency(summary.unpaidPayout, selectedCurrency.symbol)}
                   </span>
-                  <span className={`w-2 h-2 rounded-full ${summary.unpaidPayout > 0 ? 'bg-rose-500 animate-pulse' : 'bg-slate-300 dark:bg-slate-700'}`} />
                 </div>
-                <span className={`text-xl sm:text-2xl font-black font-display mt-2 block ${summary.unpaidPayout > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400 dark:text-slate-500'}`}>
-                  {formatCurrency(summary.unpaidPayout, selectedCurrency.symbol)}
-                </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold mt-1 block font-sans">
-                  Unsatisfied payout total
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold mt-2 block font-sans pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                  {summary.unpaidPayout > 0 ? 'Unsatisfied payout total' : 'All target payouts covered'}
                 </span>
               </div>
             </>
@@ -513,6 +593,55 @@ export default function DistributionReport({
                   </span>
                   <span className="text-[10px] text-rose-100 mt-0.5">
                     Value: {formatCurrency(notesNeeded * denom, selectedCurrency.symbol)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Drawer Leftover Balance & Denominations Banner */}
+      {!isUnlimited && summary.unallocatedCash > 0 && (
+        <div className="bg-gradient-to-r from-amber-500/10 via-amber-50/50 to-orange-50/20 border border-amber-200/80 rounded-2xl p-4 sm:p-5 dark:from-amber-950/20 dark:via-slate-900/60 dark:to-slate-900/80 dark:border-amber-900/50 shadow-xs transition-all" id="leftover-remnant-panel">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3.5">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-300/40 dark:border-amber-800/60 flex items-center justify-center font-bold text-base shrink-0 shadow-3xs">
+                💼
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-display font-extrabold text-sm text-slate-900 dark:text-white">
+                    Drawer Leftover Balance: {formatCurrency(summary.unallocatedCash, selectedCurrency.symbol)}
+                  </h3>
+                  <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-800/80 shadow-3xs">
+                    {totalLeftoverNotes} {totalLeftoverNotes === 1 ? 'note' : 'notes'} remaining
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+                  Physical currency denominations left behind in your vault drawer after this payout round.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
+            {denominations.map(denom => {
+              const count = summary.leftoverNotes[denom] || 0;
+              if (count <= 0) return null;
+              return (
+                <div
+                  key={denom}
+                  className="bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-amber-200/70 dark:border-slate-800 shadow-3xs flex flex-col items-center justify-center text-center transition-all hover:border-amber-300 dark:hover:border-slate-700"
+                >
+                  <span className="text-xs font-black font-mono text-amber-700 dark:text-amber-400">
+                    {selectedCurrency.symbol}{denom}
+                  </span>
+                  <span className="text-lg font-black font-mono text-slate-900 dark:text-white my-0.5">
+                    {count} <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">{count === 1 ? 'bill' : 'bills'}</span>
+                  </span>
+                  <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 font-mono">
+                    {formatCurrency(count * denom, selectedCurrency.symbol)}
                   </span>
                 </div>
               );
@@ -833,9 +962,15 @@ export default function DistributionReport({
           </table>
 
           {/* Footer block for Detailed Schedule */}
-          <div className="p-3 bg-white border-t border-black flex justify-between items-center text-[10px] text-black">
+          <div className="p-3 bg-white border-t border-black flex justify-between items-start text-[10px] text-black">
             <div>
               <p className="font-semibold text-black">Total Payout Fulfilled: <span className="font-bold text-black font-mono">{formatCurrency(summary.totalAllocated, selectedCurrency.symbol)}</span></p>
+              {!isUnlimited && summary.unallocatedCash > 0 && (
+                <p className="text-[9px] text-black font-semibold mt-1">
+                  Leftover in Drawer: <span className="font-bold font-mono">{formatCurrency(summary.unallocatedCash, selectedCurrency.symbol)}</span>
+                  {' '}({denominations.filter(d => (summary.leftoverNotes[d] || 0) > 0).map(d => `${selectedCurrency.symbol}${d}×${summary.leftoverNotes[d]}`).join(', ')})
+                </p>
+              )}
             </div>
             <div>
               <p className="font-mono text-black">Payout Schedule</p>

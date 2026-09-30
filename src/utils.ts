@@ -371,7 +371,10 @@ export function generateShareableSummary(
     text += `💰 Total Cash in Drawer: ${formatCurrency(summary.totalCashAvailable, currencySymbol)}\n`;
     text += `✅ Total Cash Distributed: ${formatCurrency(summary.totalAllocated, currencySymbol)}\n`;
     if (summary.unallocatedCash > 0) {
-      text += `📥 Unallocated Leftover Cash: ${formatCurrency(summary.unallocatedCash, currencySymbol)}\n`;
+      const leftoverParts = denominations
+        .filter(d => (summary.leftoverNotes[d] || 0) > 0)
+        .map(d => `${currencySymbol}${d}×${summary.leftoverNotes[d]}`);
+      text += `📥 Leftover in Drawer: ${formatCurrency(summary.unallocatedCash, currencySymbol)}${leftoverParts.length > 0 ? ` (Notes left: ${leftoverParts.join(', ')})` : ''}\n`;
     }
     if (summary.unpaidPayout > 0) {
       text += `⚠️ Unpaid/Shortfall Amount: ${formatCurrency(summary.unpaidPayout, currencySymbol)}\n`;
