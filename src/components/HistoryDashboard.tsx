@@ -360,34 +360,46 @@ export default function HistoryDashboard({
     if (!baseRecord || !targetRecord || !diffs) return;
 
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    let pageNum = 1;
     let currY = 20;
 
-    // Title
-    doc.setFont('Helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.text('HISTORICAL ALLOCATION & DIFFERENCE REPORT', 15, currY);
+    const drawCompHeader = () => {
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(15);
+      doc.setTextColor(0, 0, 0);
+      doc.text('HISTORICAL ALLOCATION & DIFFERENCE REPORT', 15, currY);
 
-    doc.setFont('Helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(80, 80, 80);
-    doc.text(`Comparative Period: ${baseRecord.monthYear} vs ${targetRecord.monthYear}`, 15, currY + 6);
-    doc.text(`Generated: ${formatDateDDMMYYYY()}`, 15, currY + 11);
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(80, 80, 80);
+      doc.text(`Comparative Period: ${baseRecord.monthYear} vs ${targetRecord.monthYear}`, 15, currY + 6);
+      doc.text(`Generated: ${formatDateDDMMYYYY()}`, 15, currY + 11);
 
-    doc.setDrawColor(0, 0, 0);
-    doc.setLineWidth(0.5);
-    doc.line(15, currY + 15, 195, currY + 15);
-    currY += 22;
+      if (pageNum > 1) {
+        doc.setFont('Helvetica', 'bold');
+        doc.text(`Page ${pageNum}`, 195, currY, { align: 'right' });
+      }
+
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.5);
+      doc.line(15, currY + 15, 195, currY + 15);
+      currY += 22;
+    };
+
+    drawCompHeader();
 
     // Executive Summary Box
     doc.setFillColor(245, 247, 250);
-    doc.rect(15, currY, 180, 32, 'F');
+    doc.setDrawColor(200, 205, 215);
+    doc.setLineWidth(0.3);
+    doc.rect(15, currY, 180, 32, 'FD');
     doc.setFont('Helvetica', 'bold');
-    doc.setFontSize(11);
+    doc.setFontSize(10.5);
     doc.setTextColor(0, 0, 0);
     doc.text('MONTH-OVER-MONTH SUMMARY COMPARISON', 20, currY + 7);
 
     doc.setFont('Helvetica', 'normal');
-    doc.setFontSize(9);
+    doc.setFontSize(8.5);
     doc.text(`Base Month (${baseRecord.monthYear}): ${formatPdfCurrency(baseRecord.totalDisbursed)} (${baseRecord.totalStaffCount} staff)`, 20, currY + 14);
     doc.text(`Target Month (${targetRecord.monthYear}): ${formatPdfCurrency(targetRecord.totalDisbursed)} (${targetRecord.totalStaffCount} staff)`, 20, currY + 20);
 
@@ -397,75 +409,178 @@ export default function HistoryDashboard({
 
     currY += 40;
 
-    // Staff Variance Table Header
-    doc.setFont('Helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text('STAFF PAYOUT VARIANCE TABLE', 15, currY);
-    currY += 6;
+    // Staff Variance Table Columns (Total width 180mm: 15 to 195)
+    const colVar = {
+      staff: 15,
+      staffW: 55,
+      base: 70,
+      baseW: 36,
+      target: 106,
+      targetW: 36,
+      diff: 142,
+      diffW: 28,
+      pct: 170,
+      pctW: 25,
+      totalW: 180,
+    };
 
-    doc.setFontSize(8);
-    doc.text('STAFF NAME', 15, currY);
-    doc.text(`${baseRecord.monthYear.toUpperCase()}`, 70, currY, { align: 'right' });
-    doc.text(`${targetRecord.monthYear.toUpperCase()}`, 110, currY, { align: 'right' });
-    doc.text('VARIANCE', 150, currY, { align: 'right' });
-    doc.text('% CHANGE', 185, currY, { align: 'right' });
-
-    doc.setLineWidth(0.3);
-    doc.line(15, currY + 2, 195, currY + 2);
-    currY += 7;
-
-    doc.setFont('Helvetica', 'normal');
-    diffs.staffDiffList.forEach(s => {
-      if (currY > 270) {
-        doc.addPage();
-        currY = 20;
-      }
-      doc.text(s.name, 15, currY);
-      doc.text(formatPdfCurrency(s.baseAmount), 70, currY, { align: 'right' });
-      doc.text(formatPdfCurrency(s.targetAmount), 110, currY, { align: 'right' });
-      
-      const vSign = s.diffAmt >= 0 ? '+' : '';
-      doc.text(`${vSign}${formatPdfCurrency(s.diffAmt)}`, 150, currY, { align: 'right' });
-      doc.text(`${vSign}${s.pctChange.toFixed(1)}%`, 185, currY, { align: 'right' });
-      
+    const drawVarianceTableHeader = () => {
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(0, 0, 0);
+      doc.text('STAFF PAYOUT VARIANCE TABLE', 15, currY);
       currY += 6;
+
+      // Header box with strict perimeter and cell dividers
+      doc.setFillColor(242, 244, 247);
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.35);
+      doc.rect(colVar.staff, currY, colVar.totalW, 8, 'FD');
+
+      doc.line(colVar.base, currY, colVar.base, currY + 8);
+      doc.line(colVar.target, currY, colVar.target, currY + 8);
+      doc.line(colVar.diff, currY, colVar.diff, currY + 8);
+      doc.line(colVar.pct, currY, colVar.pct, currY + 8);
+
+      doc.setFontSize(8);
+      doc.text('STAFF NAME', colVar.staff + 2.5, currY + 5.2);
+      doc.text(baseRecord.monthYear.toUpperCase(), colVar.base + colVar.baseW - 2.5, currY + 5.2, { align: 'right' });
+      doc.text(targetRecord.monthYear.toUpperCase(), colVar.target + colVar.targetW - 2.5, currY + 5.2, { align: 'right' });
+      doc.text('VARIANCE', colVar.diff + colVar.diffW - 2.5, currY + 5.2, { align: 'right' });
+      doc.text('% CHANGE', colVar.pct + colVar.pctW - 2.5, currY + 5.2, { align: 'right' });
+
+      currY += 8;
+    };
+
+    drawVarianceTableHeader();
+
+    diffs.staffDiffList.forEach(s => {
+      const wrappedName = doc.splitTextToSize(s.name || 'Unnamed', colVar.staffW - 4);
+      const rowHeight = Math.max(7.5, wrappedName.length * 4 + 2);
+
+      // Page boundary awareness
+      if (currY + rowHeight > 275) {
+        doc.addPage();
+        pageNum++;
+        currY = 20;
+        drawCompHeader();
+        drawVarianceTableHeader();
+      }
+
+      // Draw strict row box and vertical cell boundaries
+      doc.setDrawColor(210, 214, 220);
+      doc.setLineWidth(0.2);
+      doc.rect(colVar.staff, currY, colVar.totalW, rowHeight);
+
+      doc.line(colVar.base, currY, colVar.base, currY + rowHeight);
+      doc.line(colVar.target, currY, colVar.target, currY + rowHeight);
+      doc.line(colVar.diff, currY, colVar.diff, currY + rowHeight);
+      doc.line(colVar.pct, currY, colVar.pct, currY + rowHeight);
+
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(0, 0, 0);
+      wrappedName.forEach((line: string, idx: number) => {
+        doc.text(line, colVar.staff + 2.5, currY + 4.5 + (idx * 3.8));
+      });
+
+      doc.setFont('Helvetica', 'normal');
+      doc.text(formatPdfCurrency(s.baseAmount), colVar.base + colVar.baseW - 2.5, currY + 4.5, { align: 'right' });
+      doc.text(formatPdfCurrency(s.targetAmount), colVar.target + colVar.targetW - 2.5, currY + 4.5, { align: 'right' });
+
+      const vSign = s.diffAmt >= 0 ? '+' : '';
+      if (s.diffAmt > 0) doc.setTextColor(20, 120, 70);
+      else if (s.diffAmt < 0) doc.setTextColor(190, 40, 40);
+      else doc.setTextColor(80, 80, 80);
+      doc.text(`${vSign}${formatPdfCurrency(s.diffAmt)}`, colVar.diff + colVar.diffW - 2.5, currY + 4.5, { align: 'right' });
+      doc.text(`${vSign}${s.pctChange.toFixed(1)}%`, colVar.pct + colVar.pctW - 2.5, currY + 4.5, { align: 'right' });
+      doc.setTextColor(0, 0, 0);
+
+      currY += rowHeight;
     });
 
     // Denomination Shift Section
     currY += 8;
-    if (currY > 240) {
+    if (currY + 40 > 275) {
       doc.addPage();
+      pageNum++;
       currY = 20;
+      drawCompHeader();
     }
 
-    doc.setFont('Helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text('DENOMINATION NOTE MIX SHIFT', 15, currY);
-    currY += 6;
+    const colDenom = {
+      denom: 15,
+      denomW: 45,
+      base: 60,
+      baseW: 45,
+      target: 105,
+      targetW: 45,
+      diff: 150,
+      diffW: 45,
+      totalW: 180,
+    };
 
-    doc.setFontSize(8);
-    doc.text('DENOMINATION', 15, currY);
-    doc.text(`${baseRecord.monthYear} (NOTES)`, 80, currY, { align: 'right' });
-    doc.text(`${targetRecord.monthYear} (NOTES)`, 130, currY, { align: 'right' });
-    doc.text('NOTE DIFFERENCE', 185, currY, { align: 'right' });
+    const drawDenomShiftHeader = () => {
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(0, 0, 0);
+      doc.text('DENOMINATION NOTE MIX SHIFT', 15, currY);
+      currY += 6;
 
-    doc.line(15, currY + 2, 195, currY + 2);
-    currY += 7;
+      doc.setFillColor(242, 244, 247);
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.35);
+      doc.rect(colDenom.denom, currY, colDenom.totalW, 8, 'FD');
 
-    doc.setFont('Helvetica', 'normal');
+      doc.line(colDenom.base, currY, colDenom.base, currY + 8);
+      doc.line(colDenom.target, currY, colDenom.target, currY + 8);
+      doc.line(colDenom.diff, currY, colDenom.diff, currY + 8);
+
+      doc.setFontSize(8);
+      doc.text('DENOMINATION', colDenom.denom + 2.5, currY + 5.2);
+      doc.text(`${baseRecord.monthYear} (NOTES)`, colDenom.base + colDenom.baseW - 2.5, currY + 5.2, { align: 'right' });
+      doc.text(`${targetRecord.monthYear} (NOTES)`, colDenom.target + colDenom.targetW - 2.5, currY + 5.2, { align: 'right' });
+      doc.text('NOTE DIFFERENCE', colDenom.diff + colDenom.diffW - 2.5, currY + 5.2, { align: 'right' });
+
+      currY += 8;
+    };
+
+    drawDenomShiftHeader();
+
     diffs.denomDiffs.forEach(d => {
-      if (currY > 270) {
+      const rowHeight = 7;
+      if (currY + rowHeight > 275) {
         doc.addPage();
+        pageNum++;
         currY = 20;
+        drawCompHeader();
+        drawDenomShiftHeader();
       }
-      doc.text(`${pdfSym} ${d.denom}`, 15, currY);
-      doc.text(`${d.baseNotes} notes`, 80, currY, { align: 'right' });
-      doc.text(`${d.targetNotes} notes`, 130, currY, { align: 'right' });
+
+      doc.setDrawColor(210, 214, 220);
+      doc.setLineWidth(0.2);
+      doc.rect(colDenom.denom, currY, colDenom.totalW, rowHeight);
+
+      doc.line(colDenom.base, currY, colDenom.base, currY + rowHeight);
+      doc.line(colDenom.target, currY, colDenom.target, currY + rowHeight);
+      doc.line(colDenom.diff, currY, colDenom.diff, currY + rowHeight);
+
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.text(`${pdfSym} ${d.denom}`, colDenom.denom + 2.5, currY + 4.8);
+
+      doc.setFont('Helvetica', 'normal');
+      doc.text(`${d.baseNotes} notes`, colDenom.base + colDenom.baseW - 2.5, currY + 4.8, { align: 'right' });
+      doc.text(`${d.targetNotes} notes`, colDenom.target + colDenom.targetW - 2.5, currY + 4.8, { align: 'right' });
 
       const nSign = d.diffNotes >= 0 ? '+' : '';
-      doc.text(`${nSign}${d.diffNotes} notes`, 185, currY, { align: 'right' });
+      if (d.diffNotes > 0) doc.setTextColor(20, 120, 70);
+      else if (d.diffNotes < 0) doc.setTextColor(190, 40, 40);
+      else doc.setTextColor(80, 80, 80);
+      doc.text(`${nSign}${d.diffNotes} notes`, colDenom.diff + colDenom.diffW - 2.5, currY + 4.8, { align: 'right' });
+      doc.setTextColor(0, 0, 0);
 
-      currY += 6;
+      currY += rowHeight;
     });
 
     doc.save(`Cash_Allocation_Difference_Report_${baseRecord.monthYear.replace(/\s+/g, '_')}_vs_${targetRecord.monthYear.replace(/\s+/g, '_')}.pdf`);
@@ -474,26 +589,39 @@ export default function HistoryDashboard({
   // Download Single Archived Month PDF
   const handleDownloadSingleMonthPDF = (record: AllocationArchiveRecord) => {
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    let pageNum = 1;
     let currY = 20;
 
-    doc.setFont('Helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.text(`MONTHLY CASH DISTRIBUTION LEDGER - ${record.monthYear.toUpperCase()}`, 15, currY);
+    const drawSingleHeader = () => {
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(15);
+      doc.setTextColor(0, 0, 0);
+      doc.text(`MONTHLY CASH DISTRIBUTION LEDGER - ${record.monthYear.toUpperCase()}`, 15, currY);
 
-    doc.setFont('Helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(80, 80, 80);
-    doc.text(`Archived Date: ${new Date(record.timestamp).toLocaleDateString()}`, 15, currY + 6);
-    doc.text(`Allocation Strategy: ${record.strategyUsed}`, 15, currY + 11);
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(80, 80, 80);
+      doc.text(`Archived Date: ${new Date(record.timestamp).toLocaleDateString()}`, 15, currY + 6);
+      doc.text(`Allocation Strategy: ${record.strategyUsed}`, 15, currY + 11);
 
-    doc.setDrawColor(0, 0, 0);
-    doc.setLineWidth(0.5);
-    doc.line(15, currY + 15, 195, currY + 15);
-    currY += 22;
+      if (pageNum > 1) {
+        doc.setFont('Helvetica', 'bold');
+        doc.text(`Page ${pageNum}`, 195, currY, { align: 'right' });
+      }
+
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.5);
+      doc.line(15, currY + 15, 195, currY + 15);
+      currY += 22;
+    };
+
+    drawSingleHeader();
 
     // Totals Banner
     doc.setFillColor(240, 249, 245);
-    doc.rect(15, currY, 180, 20, 'F');
+    doc.setDrawColor(180, 220, 200);
+    doc.setLineWidth(0.3);
+    doc.rect(15, currY, 180, 20, 'FD');
     doc.setFont('Helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(0, 0, 0);
@@ -503,35 +631,92 @@ export default function HistoryDashboard({
 
     currY += 28;
 
-    // Table Header
-    doc.setFont('Helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.text('STAFF / FUNCTIONARY', 15, currY);
-    doc.text('PENSIONS', 65, currY, { align: 'center' });
-    doc.text('AMOUNT PAID', 100, currY, { align: 'right' });
-    doc.text('DENOMINATION BREAKDOWN', 115, currY);
+    // Table Columns: 15 to 195 (180mm)
+    const colSingle = {
+      staff: 15,
+      staffW: 50,
+      pensions: 65,
+      pensionsW: 15,
+      amount: 80,
+      amountW: 30,
+      breakdown: 110,
+      breakdownW: 85,
+      totalW: 180,
+    };
 
-    doc.line(15, currY + 2, 195, currY + 2);
-    currY += 7;
+    const drawSingleTableHeader = () => {
+      doc.setFillColor(242, 244, 247);
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.35);
+      doc.rect(colSingle.staff, currY, colSingle.totalW, 8, 'FD');
 
-    doc.setFont('Helvetica', 'normal');
+      doc.line(colSingle.pensions, currY, colSingle.pensions, currY + 8);
+      doc.line(colSingle.amount, currY, colSingle.amount, currY + 8);
+      doc.line(colSingle.breakdown, currY, colSingle.breakdown, currY + 8);
+
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(0, 0, 0);
+      doc.text('STAFF / FUNCTIONARY', colSingle.staff + 2.5, currY + 5.2);
+      doc.text('PENSIONS', colSingle.pensions + colSingle.pensionsW / 2, currY + 5.2, { align: 'center' });
+      doc.text('AMOUNT PAID', colSingle.amount + colSingle.amountW - 2.5, currY + 5.2, { align: 'right' });
+      doc.text('DENOMINATION BREAKDOWN', colSingle.breakdown + 2.5, currY + 5.2);
+
+      currY += 8;
+    };
+
+    drawSingleTableHeader();
+
     record.functionaryAllocations.forEach(f => {
-      if (currY > 270) {
-        doc.addPage();
-        currY = 20;
-      }
-      doc.text(f.name, 15, currY);
-      doc.text(`${f.pensionCount}`, 65, currY, { align: 'center' });
-      doc.text(formatPdfCurrency(f.amount), 100, currY, { align: 'right' });
-
-      // Notes breakdown string
       const notesParts = Object.entries(f.notes)
         .filter(([_, count]) => count > 0)
         .sort((a, b) => Number(b[0]) - Number(a[0]))
-        .map(([denom, count]) => `${pdfSym}${denom}x${count}`);
+        .map(([denom, count]) => `${pdfSym}${denom}×${count}`);
 
-      doc.text(notesParts.join('  ') || 'None', 115, currY);
-      currY += 6;
+      const notesStr = notesParts.join('  ') || 'None';
+
+      const wrappedName = doc.splitTextToSize(f.name || 'Unnamed', colSingle.staffW - 4);
+      const wrappedBreakdown = doc.splitTextToSize(notesStr, colSingle.breakdownW - 4);
+
+      const maxLines = Math.max(wrappedName.length, wrappedBreakdown.length, 1);
+      const rowHeight = Math.max(7.5, maxLines * 4 + 2);
+
+      if (currY + rowHeight > 275) {
+        doc.addPage();
+        pageNum++;
+        currY = 20;
+        drawSingleHeader();
+        drawSingleTableHeader();
+      }
+
+      doc.setDrawColor(210, 214, 220);
+      doc.setLineWidth(0.2);
+      doc.rect(colSingle.staff, currY, colSingle.totalW, rowHeight);
+
+      doc.line(colSingle.pensions, currY, colSingle.pensions, currY + rowHeight);
+      doc.line(colSingle.amount, currY, colSingle.amount, currY + rowHeight);
+      doc.line(colSingle.breakdown, currY, colSingle.breakdown, currY + rowHeight);
+
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(0, 0, 0);
+      wrappedName.forEach((line: string, idx: number) => {
+        doc.text(line, colSingle.staff + 2.5, currY + 4.5 + (idx * 3.8));
+      });
+
+      doc.setFont('Helvetica', 'normal');
+      doc.text(`${f.pensionCount}`, colSingle.pensions + colSingle.pensionsW / 2, currY + 4.5, { align: 'center' });
+
+      doc.setFont('Helvetica', 'bold');
+      doc.text(formatPdfCurrency(f.amount), colSingle.amount + colSingle.amountW - 2.5, currY + 4.5, { align: 'right' });
+
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(7.5);
+      wrappedBreakdown.forEach((line: string, idx: number) => {
+        doc.text(line, colSingle.breakdown + 2.5, currY + 4.5 + (idx * 3.8));
+      });
+
+      currY += rowHeight;
     });
 
     doc.save(`Archived_Cash_Distribution_${record.monthYear.replace(/\s+/g, '_')}.pdf`);
@@ -785,65 +970,69 @@ export default function HistoryDashboard({
             </button>
           </div>
 
-          <div className="overflow-x-auto min-w-0 max-w-full">
-            <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[600px]">
-              <thead className="bg-slate-100/70 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200 dark:border-slate-800">
-                <tr>
-                  <th className="py-3 px-4">Staff Member</th>
-                  <th className="py-3 px-4 text-right">{formatMonthDisplayName(baseRecord.monthYear)} Payout</th>
-                  <th className="py-3 px-4 text-right">{formatMonthDisplayName(targetRecord.monthYear)} Payout</th>
-                  <th className="py-3 px-4 text-right">Variance ({currencySymbol})</th>
-                  <th className="py-3 px-4 text-right">% Change</th>
-                  <th className="py-3 px-4 text-center">Pension Shift</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {diffs.staffDiffList.map((s, idx) => {
-                  const isNew = s.baseAmount === 0;
-                  const isRemoved = s.targetAmount === 0;
+          <div className="overflow-x-auto min-w-0 max-w-full p-4 sm:p-6 pt-0 sm:pt-0">
+            <div className="border-2 border-slate-300 dark:border-slate-700 rounded-xl overflow-hidden mt-4">
+              <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 border-collapse table-fixed min-w-[640px]">
+                <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider text-[10px] border-b-2 border-slate-300 dark:border-slate-700">
+                  <tr>
+                    <th className="py-3 px-3.5 w-[26%] border-r border-slate-300 dark:border-slate-700">Staff Member</th>
+                    <th className="py-3 px-3 text-right w-[15%] border-r border-slate-300 dark:border-slate-700">{formatMonthDisplayName(baseRecord.monthYear)} Payout</th>
+                    <th className="py-3 px-3 text-right w-[15%] border-r border-slate-300 dark:border-slate-700">{formatMonthDisplayName(targetRecord.monthYear)} Payout</th>
+                    <th className="py-3 px-3 text-right w-[16%] border-r border-slate-300 dark:border-slate-700">Variance ({currencySymbol})</th>
+                    <th className="py-3 px-3 text-right w-[13%] border-r border-slate-300 dark:border-slate-700">% Change</th>
+                    <th className="py-3 px-3 text-center w-[15%]">Pension Shift</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {diffs.staffDiffList.map((s, idx) => {
+                    const isNew = s.baseAmount === 0;
+                    const isRemoved = s.targetAmount === 0;
 
-                  return (
-                    <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span>{s.name}</span>
-                        {isNew && (
-                          <span className="text-[10px] bg-emerald-100 text-emerald-800 font-extrabold px-2 py-0.5 rounded-full dark:bg-emerald-950 dark:text-emerald-300 shrink-0">
-                            New Staff
+                    return (
+                      <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors border-b border-slate-200 dark:border-slate-800">
+                        <td className="py-3 px-3.5 font-bold text-slate-900 dark:text-white border-r border-slate-200 dark:border-slate-800 break-words [overflow-wrap:anywhere] min-w-0 align-top">
+                          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                            <span className="break-words [overflow-wrap:anywhere]">{s.name}</span>
+                            {isNew && (
+                              <span className="text-[9px] bg-emerald-100 text-emerald-800 font-extrabold px-1.5 py-0.5 rounded-full dark:bg-emerald-950 dark:text-emerald-300 shrink-0">
+                                New Staff
+                              </span>
+                            )}
+                            {isRemoved && (
+                              <span className="text-[9px] bg-rose-100 text-rose-800 font-extrabold px-1.5 py-0.5 rounded-full dark:bg-rose-950 dark:text-rose-300 shrink-0">
+                                Removed
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3 text-right font-medium border-r border-slate-200 dark:border-slate-800 whitespace-nowrap align-top font-mono">
+                          {s.baseAmount > 0 ? `${currencySymbol}${s.baseAmount.toLocaleString()}` : '—'}
+                        </td>
+
+                        <td className="py-3 px-3 text-right font-bold text-slate-900 dark:text-white border-r border-slate-200 dark:border-slate-800 whitespace-nowrap align-top font-mono">
+                          {s.targetAmount > 0 ? `${currencySymbol}${s.targetAmount.toLocaleString()}` : '—'}
+                        </td>
+
+                        <td className={`py-3 px-3 text-right font-extrabold border-r border-slate-200 dark:border-slate-800 whitespace-nowrap align-top font-mono ${s.diffAmt > 0 ? 'text-emerald-600 dark:text-emerald-400' : s.diffAmt < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500'}`}>
+                          {s.diffAmt > 0 ? '+' : ''}{currencySymbol}{s.diffAmt.toLocaleString()}
+                        </td>
+
+                        <td className="py-3 px-3 text-right font-bold border-r border-slate-200 dark:border-slate-800 whitespace-nowrap align-top font-mono">
+                          <span className={`inline-block px-1.5 py-0.5 rounded text-[10.5px] ${s.diffAmt > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : s.diffAmt < 0 ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400'}`}>
+                            {s.diffAmt > 0 ? '+' : ''}{s.pctChange.toFixed(1)}%
                           </span>
-                        )}
-                        {isRemoved && (
-                          <span className="text-[10px] bg-rose-100 text-rose-800 font-extrabold px-2 py-0.5 rounded-full dark:bg-rose-950 dark:text-rose-300 shrink-0">
-                            Removed
-                          </span>
-                        )}
-                      </td>
+                        </td>
 
-                      <td className="py-3.5 px-4 text-right font-medium">
-                        {s.baseAmount > 0 ? `${currencySymbol}${s.baseAmount.toLocaleString()}` : '—'}
-                      </td>
-
-                      <td className="py-3.5 px-4 text-right font-bold text-slate-900 dark:text-white">
-                        {s.targetAmount > 0 ? `${currencySymbol}${s.targetAmount.toLocaleString()}` : '—'}
-                      </td>
-
-                      <td className={`py-3.5 px-4 text-right font-extrabold ${s.diffAmt > 0 ? 'text-emerald-600 dark:text-emerald-400' : s.diffAmt < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500'}`}>
-                        {s.diffAmt > 0 ? '+' : ''}{currencySymbol}{s.diffAmt.toLocaleString()}
-                      </td>
-
-                      <td className="py-3.5 px-4 text-right font-bold">
-                        <span className={`inline-block px-2 py-0.5 rounded text-[11px] ${s.diffAmt > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : s.diffAmt < 0 ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400'}`}>
-                          {s.diffAmt > 0 ? '+' : ''}{s.pctChange.toFixed(1)}%
-                        </span>
-                      </td>
-
-                      <td className="py-3.5 px-4 text-center font-semibold text-slate-500">
-                        {s.basePensions} → {s.targetPensions} ({s.targetPensions - s.basePensions >= 0 ? '+' : ''}{s.targetPensions - s.basePensions})
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <td className="py-3 px-3 text-center font-semibold text-slate-500 whitespace-nowrap align-top font-mono">
+                          {s.basePensions} → {s.targetPensions} ({s.targetPensions - s.basePensions >= 0 ? '+' : ''}{s.targetPensions - s.basePensions})
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -1051,40 +1240,48 @@ export default function HistoryDashboard({
                 </div>
               </div>
 
-              {/* Staff table with horizontal scroll on small devices */}
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 min-w-[500px]">
-                  <thead className="bg-slate-100 dark:bg-slate-800 font-bold text-slate-600 dark:text-slate-400 uppercase text-[10px]">
-                    <tr>
-                      <th className="py-2.5 px-3">Staff Member</th>
-                      <th className="py-2.5 px-3 text-center">Pensions</th>
-                      <th className="py-2.5 px-3 text-right">Amount</th>
-                      <th className="py-2.5 px-3">Denominations Allocated</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {selectedRecordForView.functionaryAllocations.map((f) => (
-                      <tr key={f.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
-                        <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white">{f.name}</td>
-                        <td className="py-2.5 px-3 text-center font-medium">{f.pensionCount}</td>
-                        <td className="py-2.5 px-3 text-right font-bold">{selectedRecordForView.currencySymbol}{f.amount.toLocaleString()}</td>
-                        <td className="py-2.5 px-3">
-                          <div className="flex flex-wrap gap-1">
-                            {Object.entries(f.notes)
-                              .map(([d, c]) => [d, Number(c)] as [string, number])
-                              .filter(([_, count]) => count > 0)
-                              .sort((a, b) => Number(b[0]) - Number(a[0]))
-                              .map(([d, count]) => (
-                                <span key={d} className="text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                                  {selectedRecordForView.currencySymbol}{d}x{count}
-                                </span>
-                              ))}
-                          </div>
-                        </td>
+              {/* Staff table with strict table boundaries and fixed columns */}
+              <div className="overflow-x-auto min-w-0 max-w-full">
+                <div className="border-2 border-slate-300 dark:border-slate-700 rounded-xl overflow-hidden">
+                  <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300 border-collapse table-fixed min-w-[520px]">
+                    <thead className="bg-slate-100 dark:bg-slate-800 font-bold text-slate-700 dark:text-slate-300 uppercase text-[10px] border-b-2 border-slate-300 dark:border-slate-700">
+                      <tr>
+                        <th className="py-2.5 px-3 w-[28%] border-r border-slate-300 dark:border-slate-700">Staff Member</th>
+                        <th className="py-2.5 px-2.5 text-center w-[12%] border-r border-slate-300 dark:border-slate-700">Pensions</th>
+                        <th className="py-2.5 px-3 text-right w-[18%] border-r border-slate-300 dark:border-slate-700">Amount</th>
+                        <th className="py-2.5 px-3 w-[42%]">Denominations Allocated</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      {selectedRecordForView.functionaryAllocations.map((f) => (
+                        <tr key={f.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                          <td className="py-2.5 px-3 font-bold text-slate-900 dark:text-white border-r border-slate-200 dark:border-slate-800 break-words [overflow-wrap:anywhere] min-w-0 align-top">
+                            <span className="break-words [overflow-wrap:anywhere]">{f.name}</span>
+                          </td>
+                          <td className="py-2.5 px-2.5 text-center font-medium border-r border-slate-200 dark:border-slate-800 align-top font-mono">
+                            {f.pensionCount}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-bold border-r border-slate-200 dark:border-slate-800 align-top whitespace-nowrap font-mono text-slate-900 dark:text-white">
+                            {selectedRecordForView.currencySymbol}{f.amount.toLocaleString()}
+                          </td>
+                          <td className="py-2.5 px-3 align-top break-words [overflow-wrap:anywhere] min-w-0">
+                            <div className="flex flex-wrap gap-1 items-center">
+                              {Object.entries(f.notes)
+                                .map(([d, c]) => [d, Number(c)] as [string, number])
+                                .filter(([_, count]) => count > 0)
+                                .sort((a, b) => Number(b[0]) - Number(a[0]))
+                                .map(([d, count]) => (
+                                  <span key={d} className="text-[10px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                                    {selectedRecordForView.currencySymbol}{d}×{count}
+                                  </span>
+                                ))}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
 

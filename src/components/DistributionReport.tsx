@@ -54,6 +54,21 @@ export default function DistributionReport({
       let pageNum = 1;
       let currY = 20;
 
+      // Table column boundaries (total width = 180mm, from X=15 to X=195)
+      const colX = {
+        staff: 15,
+        staffWidth: 48,
+        pensions: 63,
+        pensionsWidth: 15,
+        target: 78,
+        targetWidth: 26,
+        allocated: 104,
+        allocatedWidth: 26,
+        breakdown: 130,
+        breakdownWidth: 65,
+        tableWidth: 180,
+      };
+
       // Header Helper for Schedule
       const drawScheduleHeader = (pageNum: number) => {
         doc.setFont('Helvetica', 'bold');
@@ -81,27 +96,35 @@ export default function DistributionReport({
       };
 
       const drawTableHeader = () => {
+        // Draw header background and strict table perimeter
+        doc.setFillColor(242, 244, 247);
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.35);
+        doc.rect(colX.staff, currY, colX.tableWidth, 8, 'FD');
+
+        // Draw vertical cell dividers for header
+        doc.line(colX.pensions, currY, colX.pensions, currY + 8);
+        doc.line(colX.target, currY, colX.target, currY + 8);
+        doc.line(colX.allocated, currY, colX.allocated, currY + 8);
+        doc.line(colX.breakdown, currY, colX.breakdown, currY + 8);
+
         doc.setFont('Helvetica', 'bold');
         doc.setFontSize(8);
         doc.setTextColor(0, 0, 0);
         
-        doc.text('STAFF / FUNCTIONARY', 15, currY);
-        doc.text('PENSIONS', 65, currY, { align: 'center' });
-        doc.text('TARGET SHARE', 100, currY, { align: 'right' });
-        doc.text('ALLOCATED AMT', 125, currY, { align: 'right' });
-        doc.text('DENOMINATION BREAKDOWN', 128, currY);
+        doc.text('STAFF / FUNCTIONARY', colX.staff + 2.5, currY + 5.2);
+        doc.text('PENSIONS', colX.pensions + colX.pensionsWidth / 2, currY + 5.2, { align: 'center' });
+        doc.text('TARGET SHARE', colX.target + colX.targetWidth - 2.5, currY + 5.2, { align: 'right' });
+        doc.text('ALLOCATED AMT', colX.allocated + colX.allocatedWidth - 2.5, currY + 5.2, { align: 'right' });
+        doc.text('DENOMINATION BREAKDOWN', colX.breakdown + 2.5, currY + 5.2);
         
-        doc.setLineWidth(0.3);
-        doc.line(15, currY + 2, 195, currY + 2);
-        currY += 7;
+        currY += 8;
       };
 
       const activeFunctionaries = functionaries.filter(f => f.amount > 0);
 
       drawScheduleHeader(pageNum);
       drawTableHeader();
-
-      const lineSpacing = 4.5;
 
       activeFunctionaries.forEach((f) => {
         const alloc = summary.allocations[f.id];
@@ -112,13 +135,17 @@ export default function DistributionReport({
           ? activeDenoms.map(denom => `${pdfSym}${denom}×${alloc.notes[denom]}`).join(' , ')
           : 'None';
         
-        const wrappedBreakdown = doc.splitTextToSize(breakdownStr, 66);
-        const rowLines = Math.max(1, wrappedBreakdown.length);
-        let rowHeight = rowLines * lineSpacing + 2;
-        if (f.notes) {
-          rowHeight += 4;
-        }
+        // Strict word wrap for all cell text to protect cell and table boundaries
+        const wrappedName = doc.splitTextToSize(f.name || 'Unnamed', colX.staffWidth - 4);
+        const wrappedNotes = f.notes ? doc.splitTextToSize('Note: ' + f.notes, colX.staffWidth - 4) : [];
+        const wrappedBreakdown = doc.splitTextToSize(breakdownStr, colX.breakdownWidth - 4);
+
+        const col1Lines = wrappedName.length + (wrappedNotes.length > 0 ? wrappedNotes.length : 0);
+        const col5Lines = wrappedBreakdown.length;
+        const maxLines = Math.max(col1Lines, col5Lines, 1);
+        const rowHeight = Math.max(7.5, maxLines * 4 + 2.5);
         
+        // Page boundary check: ensure whole row fits without crossing page bottom
         if (currY + rowHeight > 275) {
           doc.addPage();
           pageNum++;
@@ -127,39 +154,51 @@ export default function DistributionReport({
           drawTableHeader();
         }
         
-        doc.setFont('Helvetica', 'normal');
-        doc.setFontSize(8.5);
+        // Draw strict row boundary box and cell divider lines
+        doc.setDrawColor(210, 214, 220);
+        doc.setLineWidth(0.2);
+        doc.rect(colX.staff, currY, colX.tableWidth, rowHeight);
+        
+        doc.line(colX.pensions, currY, colX.pensions, currY + rowHeight);
+        doc.line(colX.target, currY, colX.target, currY + rowHeight);
+        doc.line(colX.allocated, currY, colX.allocated, currY + rowHeight);
+        doc.line(colX.breakdown, currY, colX.breakdown, currY + rowHeight);
+
+        // Col 1: Staff Name & Notes (Wrapped)
+        doc.setFont('Helvetica', 'bold');
+        doc.setFontSize(8);
         doc.setTextColor(0, 0, 0);
-        
-        // Name
-        doc.text(f.name, 15, currY + 4);
-        if (f.notes) {
+        wrappedName.forEach((line: string, idx: number) => {
+          doc.text(line, colX.staff + 2.5, currY + 4 + (idx * 3.8));
+        });
+        if (wrappedNotes.length > 0) {
           doc.setFont('Helvetica', 'oblique');
-          doc.setFontSize(7.5);
+          doc.setFontSize(7);
           doc.setTextColor(110, 110, 110);
-          doc.text(`Note: ${f.notes}`, 15, currY + 8);
-          doc.setFont('Helvetica', 'normal');
-          doc.setFontSize(8.5);
-          doc.setTextColor(0, 0, 0);
+          wrappedNotes.forEach((line: string, idx: number) => {
+            doc.text(line, colX.staff + 2.5, currY + 4 + ((wrappedName.length + idx) * 3.8));
+          });
         }
         
-        // Pensions
-        doc.text(String(f.pensions || 1), 65, currY + 4, { align: 'center' });
+        // Col 2: Pensions (Centered)
+        doc.setFont('Helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(0, 0, 0);
+        doc.text(String(f.pensions || 1), colX.pensions + colX.pensionsWidth / 2, currY + 4.5, { align: 'center' });
         
-        // Target Share
-        doc.text(formatPdfCurrency(f.amount), 100, currY + 4, { align: 'right' });
+        // Col 3: Target Share (Right-aligned)
+        doc.text(formatPdfCurrency(f.amount), colX.target + colX.targetWidth - 2.5, currY + 4.5, { align: 'right' });
         
-        // Allocated
-        doc.text(formatPdfCurrency(alloc.allocatedAmount), 125, currY + 4, { align: 'right' });
+        // Col 4: Allocated Amt (Right-aligned)
+        doc.setFont('Helvetica', 'bold');
+        doc.text(formatPdfCurrency(alloc.allocatedAmount), colX.allocated + colX.allocatedWidth - 2.5, currY + 4.5, { align: 'right' });
         
-        // Breakdown
-        for (let l = 0; l < wrappedBreakdown.length; l++) {
-          doc.text(wrappedBreakdown[l], 128, currY + 4 + (l * lineSpacing));
-        }
-        
-        doc.setDrawColor(220, 220, 220);
-        doc.setLineWidth(0.1);
-        doc.line(15, currY + rowHeight, 195, currY + rowHeight);
+        // Col 5: Denomination Breakdown (Wrapped)
+        doc.setFont('Helvetica', 'normal');
+        doc.setFontSize(7.5);
+        wrappedBreakdown.forEach((line: string, idx: number) => {
+          doc.text(line, colX.breakdown + 2.5, currY + 4 + (idx * 3.8));
+        });
         
         currY += rowHeight;
       });
@@ -170,52 +209,74 @@ export default function DistributionReport({
         return sum + (alloc ? alloc.allocatedAmount : 0);
       }, 0);
 
-      if (currY + 12 > 275) {
+      // Page boundary check for summary rows
+      if (currY + 16 > 275) {
         doc.addPage();
         pageNum++;
         currY = 20;
         drawScheduleHeader(pageNum);
       }
 
-      currY += 2;
-      doc.setFont('Helvetica', 'bold');
-      doc.setFontSize(9);
-      doc.setTextColor(0, 0, 0);
-      doc.text('Total Payout Fulfilled:', 15, currY + 4);
-      doc.text(formatPdfCurrency(totalAllocated), 125, currY + 4, { align: 'right' });
-
+      // Draw strict total row box matching table boundaries
+      doc.setFillColor(248, 250, 252);
       doc.setDrawColor(0, 0, 0);
-      doc.setLineWidth(0.4);
-      doc.line(15, currY + 7, 195, currY + 7);
+      doc.setLineWidth(0.35);
+      doc.rect(colX.staff, currY, colX.tableWidth, 8, 'FD');
+      doc.line(colX.allocated, currY, colX.allocated, currY + 8);
+      doc.line(colX.breakdown, currY, colX.breakdown, currY + 8);
+
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(0, 0, 0);
+      doc.text('TOTAL PAYOUT FULFILLED:', colX.staff + 2.5, currY + 5.2);
+      doc.text(formatPdfCurrency(totalAllocated), colX.allocated + colX.allocatedWidth - 2.5, currY + 5.2, { align: 'right' });
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(80, 80, 80);
+      doc.text(`${activeFunctionaries.length} Active Staff Members`, colX.breakdown + 2.5, currY + 5.2);
+      doc.setTextColor(0, 0, 0);
+
+      currY += 8;
 
       if (!isUnlimited && summary.unallocatedCash > 0) {
-        currY += 10;
-        if (currY + 14 > 275) {
+        currY += 3;
+        const leftoverParts = denominations
+          .filter(denom => (summary.leftoverNotes[denom] || 0) > 0)
+          .map(denom => `${pdfSym}${denom}×${summary.leftoverNotes[denom]}`);
+
+        const leftoverDetails = `Denominations in drawer: ${leftoverParts.join(', ')}`;
+        const wrappedLeftover = doc.splitTextToSize(leftoverDetails, colX.breakdownWidth - 4);
+        const leftoverHeight = Math.max(8, wrappedLeftover.length * 3.8 + 2.5);
+
+        if (currY + leftoverHeight > 275) {
           doc.addPage();
           pageNum++;
           currY = 20;
           drawScheduleHeader(pageNum);
         }
-        const leftoverParts = denominations
-          .filter(denom => (summary.leftoverNotes[denom] || 0) > 0)
-          .map(denom => `${pdfSym}${denom}×${summary.leftoverNotes[denom]}`);
+
+        doc.setFillColor(254, 252, 246);
+        doc.setDrawColor(180, 130, 50);
+        doc.setLineWidth(0.3);
+        doc.rect(colX.staff, currY, colX.tableWidth, leftoverHeight, 'FD');
+        doc.line(colX.allocated, currY, colX.allocated, currY + leftoverHeight);
+        doc.line(colX.breakdown, currY, colX.breakdown, currY + leftoverHeight);
 
         doc.setFont('Helvetica', 'bold');
-        doc.setFontSize(8.5);
-        doc.setTextColor(0, 0, 0);
-        doc.text('Leftover in Drawer:', 15, currY + 3);
-        doc.text(formatPdfCurrency(summary.unallocatedCash), 125, currY + 3, { align: 'right' });
+        doc.setFontSize(8);
+        doc.setTextColor(150, 75, 0);
+        doc.text('LEFTOVER IN DRAWER:', colX.staff + 2.5, currY + 5);
+        doc.text(formatPdfCurrency(summary.unallocatedCash), colX.allocated + colX.allocatedWidth - 2.5, currY + 5, { align: 'right' });
 
         doc.setFont('Helvetica', 'normal');
-        doc.setFontSize(7.5);
-        doc.setTextColor(90, 90, 90);
-        doc.text(`Denominations remaining in drawer: ${leftoverParts.join(', ')}`, 15, currY + 7);
+        doc.setFontSize(7);
+        doc.setTextColor(110, 65, 0);
+        wrappedLeftover.forEach((line: string, idx: number) => {
+          doc.text(line, colX.breakdown + 2.5, currY + 4.5 + (idx * 3.5));
+        });
         doc.setTextColor(0, 0, 0);
 
-        doc.setDrawColor(180, 180, 180);
-        doc.setLineWidth(0.2);
-        doc.line(15, currY + 9, 195, currY + 9);
-        currY += 8;
+        currY += leftoverHeight + 4;
       }
 
       // Slips rendering helper
@@ -777,17 +838,17 @@ export default function DistributionReport({
                       )}
                     </div>
 
-                    <div>
-                      <h4 className="text-xs font-bold text-rose-950 dark:text-white flex items-center gap-1.5 font-display">
-                        {f.name}
+                    <div className="min-w-0 max-w-full">
+                      <h4 className="text-xs font-bold text-rose-950 dark:text-white flex items-center gap-1.5 font-display flex-wrap break-words [overflow-wrap:anywhere]">
+                        <span className="break-words [overflow-wrap:anywhere]">{f.name}</span>
                         {isOverridden && (
-                          <span className="inline-flex items-center gap-0.5 text-[9px] font-black bg-amber-150 text-amber-900 px-2 py-0.5 rounded-full border border-amber-200 shadow-3xs dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/60">
+                          <span className="inline-flex items-center gap-0.5 text-[9px] font-black bg-amber-150 text-amber-900 px-2 py-0.5 rounded-full border border-amber-200 shadow-3xs dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/60 shrink-0">
                             <Lock className="w-2.5 h-2.5 text-amber-750 dark:text-amber-400" /> Customized
                           </span>
                         )}
                       </h4>
                       {f.notes && (
-                        <p className="text-[10px] text-amber-700/90 dark:text-amber-400/90 font-bold italic mt-0.5 max-w-sm">
+                        <p className="text-[10px] text-amber-700/90 dark:text-amber-400/90 font-bold italic mt-0.5 max-w-sm sm:max-w-md break-words [overflow-wrap:anywhere]">
                           📝 Notes: {f.notes}
                         </p>
                       )}
@@ -907,16 +968,16 @@ export default function DistributionReport({
           </div>
         </div>
 
-        {/* Elegant Schedule Table */}
-        <div className="border border-black rounded-xl overflow-hidden mt-4 bg-white">
+        {/* Elegant Schedule Table with strict table and cell boundaries */}
+        <div className="border-2 border-black rounded-lg overflow-hidden mt-4 bg-white">
           <table className="w-full text-left border-collapse table-fixed bg-white">
             <thead>
-              <tr className="bg-white text-[9px] font-extrabold uppercase text-black border-b border-black">
-                <th className="py-2 px-4 w-[22%] text-black">Staff / Functionary</th>
-                <th className="py-2 px-3 text-center w-[8%] text-black">Pensions</th>
-                <th className="py-2 px-3 text-right w-[15%] text-black">Target Share</th>
-                <th className="py-2 px-3 text-right w-[15%] text-black">Allocated Amt</th>
-                <th className="py-2 px-4 text-center w-[40%] text-black">Denomination Breakdown</th>
+              <tr className="bg-slate-100 text-[10px] font-extrabold uppercase text-black border-b-2 border-black">
+                <th className="py-2.5 px-3 w-[27%] text-black border-r border-black">Staff / Functionary</th>
+                <th className="py-2.5 px-2 text-center w-[8%] text-black border-r border-black">Pensions</th>
+                <th className="py-2.5 px-3 text-right w-[14%] text-black border-r border-black">Target Share</th>
+                <th className="py-2.5 px-3 text-right w-[15%] text-black border-r border-black">Allocated Amt</th>
+                <th className="py-2.5 px-3 text-left w-[36%] text-black">Denomination Breakdown</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-black text-[11px] bg-white">
@@ -928,20 +989,26 @@ export default function DistributionReport({
                 const activeDenoms = denominations.filter(denom => (alloc.notes[denom] || 0) > 0);
 
                 return (
-                  <tr key={f.id} className="bg-white text-black">
-                    <td className="py-1.5 px-4 font-bold text-black break-words bg-white">
-                      <div>{f.name}</div>
+                  <tr key={f.id} className="bg-white text-black border-b border-black">
+                    <td className="py-2 px-3 font-bold text-black break-words [overflow-wrap:anywhere] [word-break:break-word] whitespace-normal bg-white border-r border-black align-top min-w-0">
+                      <div className="break-words [overflow-wrap:anywhere]">{f.name}</div>
                       {f.notes && (
-                        <div className="text-[9px] text-slate-500 font-normal italic mt-0.5">
+                        <div className="text-[9px] text-slate-700 font-normal italic mt-0.5 break-words [overflow-wrap:anywhere]">
                           Note: {f.notes}
                         </div>
                       )}
                     </td>
-                    <td className="py-1.5 px-3 text-center font-semibold text-black bg-white">{f.pensions || 1}</td>
-                    <td className="py-1.5 px-3 text-right font-mono text-black bg-white">{formatCurrency(f.amount, selectedCurrency.symbol)}</td>
-                    <td className="py-1.5 px-3 text-right font-mono font-bold text-black bg-white">{formatCurrency(alloc.allocatedAmount, selectedCurrency.symbol)}</td>
-                    <td className="py-1.5 px-4 text-center bg-white">
-                      <div className="flex flex-wrap gap-x-2.5 gap-y-1 items-center justify-center bg-white text-[10px] font-mono text-black font-semibold">
+                    <td className="py-2 px-2 text-center font-semibold text-black bg-white border-r border-black align-top font-mono">
+                      {f.pensions || 1}
+                    </td>
+                    <td className="py-2 px-3 text-right font-mono text-black bg-white border-r border-black align-top whitespace-nowrap">
+                      {formatCurrency(f.amount, selectedCurrency.symbol)}
+                    </td>
+                    <td className="py-2 px-3 text-right font-mono font-bold text-black bg-white border-r border-black align-top whitespace-nowrap">
+                      {formatCurrency(alloc.allocatedAmount, selectedCurrency.symbol)}
+                    </td>
+                    <td className="py-2 px-3 text-left bg-white align-top break-words [overflow-wrap:anywhere] whitespace-normal min-w-0">
+                      <div className="flex flex-wrap gap-x-2 gap-y-1 items-center justify-start bg-white text-[10px] font-mono text-black font-semibold break-words [overflow-wrap:anywhere]">
                         {activeDenoms.map((denom, idx) => {
                           const count = alloc.notes[denom] || 0;
                           return (
@@ -961,8 +1028,8 @@ export default function DistributionReport({
             </tbody>
           </table>
 
-          {/* Footer block for Detailed Schedule */}
-          <div className="p-3 bg-white border-t border-black flex justify-between items-start text-[10px] text-black">
+          {/* Footer block for Detailed Schedule with strict boundary */}
+          <div className="p-3 bg-slate-50 border-t-2 border-black flex justify-between items-start text-[10px] text-black">
             <div>
               <p className="font-semibold text-black">Total Payout Fulfilled: <span className="font-bold text-black font-mono">{formatCurrency(summary.totalAllocated, selectedCurrency.symbol)}</span></p>
               {!isUnlimited && summary.unallocatedCash > 0 && (
@@ -973,7 +1040,7 @@ export default function DistributionReport({
               )}
             </div>
             <div>
-              <p className="font-mono text-black">Payout Schedule</p>
+              <p className="font-mono text-black font-semibold">ISO A4 Payout Schedule</p>
             </div>
           </div>
         </div>
@@ -1009,20 +1076,20 @@ export default function DistributionReport({
                       </div>
                     </div>
 
-                    {/* Details Grid */}
-                    <div className="grid grid-cols-3 gap-2 text-[11px] pt-1 bg-transparent text-black">
-                      <div className="bg-transparent">
+                    {/* Details Grid with strict column wrapping */}
+                    <div className="grid grid-cols-3 gap-2 text-[11px] pt-1 bg-transparent text-black min-w-0">
+                      <div className="bg-transparent break-words [overflow-wrap:anywhere] min-w-0">
                         <span className="text-[9px] text-black block font-bold uppercase bg-transparent">Paid To (Functionary):</span>
-                        <span className="font-bold text-black bg-transparent">{f.name}</span>
+                        <span className="font-bold text-black bg-transparent break-words [overflow-wrap:anywhere]">{f.name}</span>
                         {f.notes && (
-                          <span className="text-[9px] text-slate-600 block italic bg-transparent mt-0.5">
+                          <span className="text-[9px] text-slate-700 block italic bg-transparent mt-0.5 break-words [overflow-wrap:anywhere]">
                             ({f.notes})
                           </span>
                         )}
                       </div>
                       <div className="text-center bg-transparent">
                         <span className="text-[9px] text-black block font-bold uppercase bg-transparent">No of Pensions:</span>
-                        <span className="font-bold text-black block bg-transparent">{f.pensions || 1}</span>
+                        <span className="font-bold text-black bg-transparent font-mono">{f.pensions || 1}</span>
                       </div>
                       <div className="text-right bg-transparent">
                         <span className="text-[9px] text-black block font-bold uppercase bg-transparent">Target Share:</span>
@@ -1031,9 +1098,9 @@ export default function DistributionReport({
                     </div>
 
                     {/* Breakdown Box */}
-                    <div className="bg-transparent p-2 rounded border border-black my-1 text-black">
+                    <div className="bg-transparent p-2 rounded border border-black my-1 text-black min-w-0">
                       <span className="text-[9px] font-bold text-black block uppercase mb-1 bg-transparent">Denomination Breakdown:</span>
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 bg-transparent text-[11px] font-mono font-bold text-black">
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 bg-transparent text-[10.5px] font-mono font-bold text-black break-words [overflow-wrap:anywhere]">
                         {denominations.filter(denom => (alloc.notes[denom] || 0) > 0).map((denom, idx, arr) => {
                           const count = alloc.notes[denom] || 0;
                           return (

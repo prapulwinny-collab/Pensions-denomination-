@@ -40,6 +40,35 @@
     print-color-adjust: exact !important;
   }
 
+  /* Strict table boundaries and page break rules in print */
+  table {
+    border-collapse: collapse !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tfoot {
+    display: table-footer-group !important;
+  }
+
+  tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  th, td {
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+
   .no-print {
     display: none !important;
   }
@@ -56,10 +85,24 @@
     padding-top: 0 !important;
   }
 
-  /* A4 size print page container with elegant page borders.
-     Set height to 260mm to guarantee it fits safely within A4 printable area (277mm),
-     preventing any bottom-border overflow onto a blank page. */
-  .print-page, .receipt-page {
+  /* A4 size print page container.
+     For schedule tables that may span multiple pages, allow natural auto height and page break flowing */
+  #printable-schedule-page {
+    height: auto !important;
+    max-height: none !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+    width: 100% !important;
+    padding: 6mm 8mm !important;
+    box-sizing: border-box !important;
+    background-color: white !important;
+    color: black !important;
+    overflow: visible !important;
+  }
+
+  .receipt-page {
     page-break-after: always !important;
     break-after: page !important;
     page-break-inside: avoid !important;
@@ -67,8 +110,8 @@
     height: 260mm !important;
     max-height: 260mm !important;
     width: 100% !important;
-    border: none !important; /* completely plain black and white without any frame */
-    padding: 8mm 10mm !important;
+    border: none !important;
+    padding: 6mm 8mm !important;
     box-sizing: border-box !important;
     display: flex !important;
     flex-direction: column !important;
@@ -77,17 +120,11 @@
     background-color: white !important;
     color: black !important;
     overflow: hidden !important;
-  }
-
-  /* Specific spacing/gaps for receipts page which holds exactly 3 cards */
-  .receipt-page {
     gap: 5mm !important;
-    justify-content: flex-start !important;
-    padding: 6mm 8mm !important;
   }
 
   /* Avoid trailing blank page */
-  .print-page:last-child, .receipt-page:last-child {
+  #printable-schedule-page:last-child, .receipt-page:last-child {
     page-break-after: avoid !important;
     break-after: avoid !important;
   }

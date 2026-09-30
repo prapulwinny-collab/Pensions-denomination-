@@ -494,8 +494,8 @@ export default function FunctionaryList({
         </div>
       </div>
 
-      {/* Main Table Container */}
-      <div className="flex-1 overflow-y-auto overflow-x-auto max-h-[400px] min-h-[260px] border border-slate-200/80 rounded-xl mb-4 bg-white dark:border-slate-800 dark:bg-slate-900/60 min-w-0 max-w-full custom-scrollbar">
+      {/* Main Table Container with strict table boundaries and fixed columns */}
+      <div className="flex-1 overflow-y-auto overflow-x-auto max-h-[400px] min-h-[260px] border-2 border-slate-300 dark:border-slate-700 rounded-xl mb-4 bg-white dark:bg-slate-900/60 min-w-0 max-w-full custom-scrollbar shadow-xs">
         {functionaries.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-slate-50/50 rounded-xl dark:bg-slate-900/50" id="empty-staff-box">
             <Users className="w-10 h-10 text-emerald-500/60 dark:text-emerald-400/50 mb-3" />
@@ -514,53 +514,55 @@ export default function FunctionaryList({
             </button>
           </div>
         ) : (
-          <table className="w-full text-left border-collapse" id="staff-table">
+          <table className="w-full text-left border-collapse table-fixed" id="staff-table">
             <thead>
-              <tr className="bg-slate-100/90 text-slate-700 dark:bg-slate-800/90 dark:text-slate-200 text-[10px] uppercase font-bold tracking-wider sticky top-0 border-b border-slate-200 dark:border-slate-700/80 z-10 font-display">
-                <th className="py-2.5 px-3.5 w-12 text-center">#</th>
-                <th className="py-2.5 px-3">Full Name & Remarks</th>
-                <th className="py-2.5 px-3 w-32 text-center">Pensions</th>
-                <th className="py-2.5 px-3 w-40 text-right">Target Payout</th>
-                <th className="py-2.5 px-3.5 w-12 text-center">Action</th>
+              <tr className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] uppercase font-bold tracking-wider sticky top-0 border-b-2 border-slate-300 dark:border-slate-700 z-10 font-display">
+                <th className="py-2.5 px-3 w-12 text-center border-r border-slate-200 dark:border-slate-700">#</th>
+                <th className="py-2.5 px-3.5 w-auto min-w-[180px] border-r border-slate-200 dark:border-slate-700">Full Name & Remarks</th>
+                <th className="py-2.5 px-3 w-24 text-center border-r border-slate-200 dark:border-slate-700">Pensions</th>
+                <th className="py-2.5 px-3 w-36 text-right border-r border-slate-200 dark:border-slate-700">Target Payout</th>
+                <th className="py-2.5 px-2.5 w-14 text-center">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {functionaries.map((func, index) => (
-                <tr key={func.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors" id={`staff-row-${func.id}`}>
-                  <td className="py-2 px-3 text-center text-xs font-mono font-bold text-slate-400 dark:text-slate-500">
+                <tr key={func.id} className="hover:bg-slate-50/90 dark:hover:bg-slate-800/50 transition-colors border-b border-slate-200 dark:border-slate-800" id={`staff-row-${func.id}`}>
+                  <td className="py-2 px-2.5 text-center text-xs font-mono font-bold text-slate-400 dark:text-slate-500 border-r border-slate-200 dark:border-slate-800">
                     {index + 1}
                   </td>
-                  <td className="py-2 px-3">
-                    <input
-                      type="text"
-                      value={func.name}
-                      onChange={e => handleUpdateField(func.id, 'name', e.target.value)}
-                      className="w-full bg-transparent hover:bg-white focus:bg-white dark:hover:bg-slate-800 dark:focus:bg-slate-800 px-2.5 py-1 rounded-lg border border-transparent hover:border-slate-200 focus:border-indigo-400 dark:focus:border-indigo-600 text-xs text-slate-900 dark:text-white font-bold focus:outline-none transition-all"
-                      placeholder="e.g. John Doe"
-                      required
-                    />
-                    <input
-                      type="text"
-                      value={func.notes || ''}
-                      onChange={e => handleUpdateField(func.id, 'notes', e.target.value)}
-                      className="w-full bg-transparent hover:bg-white focus:bg-white dark:hover:bg-slate-800 dark:focus:bg-slate-800 px-2.5 py-0.5 mt-0.5 rounded-md border border-transparent hover:border-slate-200 focus:border-indigo-400 text-[10px] text-slate-500 dark:text-slate-400 placeholder-slate-400 focus:outline-none transition-all font-medium"
-                      placeholder="Remarks / payout instructions..."
-                    />
+                  <td className="py-2 px-3 border-r border-slate-200 dark:border-slate-800 min-w-0 break-words [overflow-wrap:anywhere]">
+                    <div className="w-full min-w-0">
+                      <input
+                        type="text"
+                        value={func.name}
+                        onChange={e => handleUpdateField(func.id, 'name', e.target.value)}
+                        className="w-full bg-transparent hover:bg-white focus:bg-white dark:hover:bg-slate-800 dark:focus:bg-slate-800 px-2 py-1 rounded-lg border border-transparent hover:border-slate-200 focus:border-indigo-400 dark:focus:border-indigo-600 text-xs text-slate-900 dark:text-white font-bold focus:outline-none transition-all truncate focus:overflow-visible"
+                        placeholder="e.g. John Doe"
+                        required
+                      />
+                      <input
+                        type="text"
+                        value={func.notes || ''}
+                        onChange={e => handleUpdateField(func.id, 'notes', e.target.value)}
+                        className="w-full bg-transparent hover:bg-white focus:bg-white dark:hover:bg-slate-800 dark:focus:bg-slate-800 px-2 py-0.5 mt-0.5 rounded-md border border-transparent hover:border-slate-200 focus:border-indigo-400 text-[10px] text-slate-500 dark:text-slate-400 placeholder-slate-400 focus:outline-none transition-all font-medium truncate focus:overflow-visible"
+                        placeholder="Remarks / payout instructions..."
+                      />
+                    </div>
                   </td>
-                  <td className="py-2 px-3">
+                  <td className="py-2 px-2 text-center border-r border-slate-200 dark:border-slate-800">
                     <input
                       type="number"
                       min="1"
                       value={func.pensions || 1}
                       onChange={e => handleUpdateField(func.id, 'pensions', e.target.value)}
-                      className="w-20 bg-transparent hover:bg-white focus:bg-white dark:hover:bg-slate-800 dark:focus:bg-slate-800 px-2 py-1 rounded-lg border border-transparent hover:border-slate-200 focus:border-indigo-400 text-xs font-mono font-black text-center text-slate-900 dark:text-white focus:outline-none transition-all mx-auto"
+                      className="w-16 bg-transparent hover:bg-white focus:bg-white dark:hover:bg-slate-800 dark:focus:bg-slate-800 px-1 py-1 rounded-lg border border-transparent hover:border-slate-200 focus:border-indigo-400 text-xs font-mono font-black text-center text-slate-900 dark:text-white focus:outline-none transition-all mx-auto block"
                       placeholder="1"
                       required
                     />
                   </td>
-                  <td className="py-2 px-3 text-right">
+                  <td className="py-2 px-2.5 text-right border-r border-slate-200 dark:border-slate-800">
                     <div className="inline-flex items-center relative w-full">
-                      <span className="absolute left-2.5 text-xs text-slate-400 font-bold select-none font-mono">
+                      <span className="absolute left-2 text-xs text-slate-400 font-bold select-none font-mono">
                         {selectedCurrency.symbol}
                       </span>
                       <input
@@ -568,13 +570,13 @@ export default function FunctionaryList({
                         min="0"
                         value={func.amount || ''}
                         onChange={e => handleUpdateField(func.id, 'amount', e.target.value)}
-                        className="w-full bg-transparent hover:bg-white focus:bg-white dark:hover:bg-slate-800 dark:focus:bg-slate-800 pl-7 pr-2.5 py-1 rounded-lg border border-transparent hover:border-slate-200 focus:border-indigo-400 text-xs font-mono font-black text-right text-slate-900 dark:text-white focus:outline-none transition-all"
+                        className="w-full bg-transparent hover:bg-white focus:bg-white dark:hover:bg-slate-800 dark:focus:bg-slate-800 pl-6 pr-2 py-1 rounded-lg border border-transparent hover:border-slate-200 focus:border-indigo-400 text-xs font-mono font-black text-right text-slate-900 dark:text-white focus:outline-none transition-all"
                         placeholder="0"
                         required
                       />
                     </div>
                   </td>
-                  <td className="py-2 px-3 text-center">
+                  <td className="py-2 px-2 text-center">
                     <button
                       onClick={() => handleDelete(func.id)}
                       className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-all cursor-pointer"
