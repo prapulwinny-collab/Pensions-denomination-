@@ -853,6 +853,24 @@ export default function DistributionReport({
         </div>
       )}
 
+      {/* Irreducible Denomination Mismatch Notice (only shown if vault cash truly cannot cover shortfall exactly) */}
+      {!isUnlimited && summary.unpaidPayout > 0 && summary.unallocatedCash > 0 && (
+        <div
+          className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 rounded-2xl p-4 flex items-start gap-3 shadow-xs"
+          id="denomination-mismatch-alert"
+        >
+          <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <h4 className="text-sm font-bold font-display text-rose-900 dark:text-rose-200">
+              Exact Change Not Available for Remaining {formatCurrency(summary.unpaidPayout, selectedCurrency.symbol)} Shortfall
+            </h4>
+            <p className="text-xs text-rose-700 dark:text-rose-300/90 mt-0.5">
+              All possible note swaps and reallocations were applied, but the {formatCurrency(summary.unallocatedCash, selectedCurrency.symbol)} left in the vault cannot form exact bills to cover the remaining shortfall without overpaying an employee. Add or exchange smaller denominations to settle the exact balance.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* 3. Detailed Distribution breakdown */}
       <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-sm dark:border-slate-800 min-w-0 max-w-full overflow-hidden transition-all" id="breakdown-details-card">
         {/* Header toolbar */}
