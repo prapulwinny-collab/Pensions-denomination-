@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Coins, ShieldCheck, Mail, Calendar, Sparkles, Sun, Moon, Archive, LayoutGrid, BarChart2 } from 'lucide-react';
 import { Currency, DenominationStock, Functionary, PayoutAllocation } from './types';
-import { calculateDistribution, getSampleFunctionaries, getSampleStock, formatDateDDMMYYYY } from './utils';
+import { calculateDistribution, formatDateDDMMYYYY } from './utils';
 
 // Import our modular components
 import CashDrawer from './components/CashDrawer';
@@ -80,7 +80,9 @@ export default function App() {
     } catch (e) {
       console.warn('Failed to parse stock from localStorage', e);
     }
-    return getSampleStock('INR');
+    const emptyStock: DenominationStock = {};
+    defaultCurrency.denominations.forEach(d => { emptyStock[d] = 0; });
+    return emptyStock;
   });
 
   // List of functionaries (persistent storage)
@@ -91,7 +93,7 @@ export default function App() {
     } catch (e) {
       console.warn('Failed to parse functionaries from localStorage', e);
     }
-    return getSampleFunctionaries();
+    return [];
   });
 
   // Manual Note overrides for specific functionaries (persistent storage)

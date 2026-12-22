@@ -21,61 +21,6 @@ interface HistoryDashboardProps {
   onRestoreFunctionaries: (functionaries: Functionary[]) => void;
 }
 
-// Default Sample Historical Months for demo & comparison if storage is empty
-const getSampleHistoryRecords = (currencySymbol: string): AllocationArchiveRecord[] => [
-  {
-    id: '2026-05',
-    monthYear: 'May 2026',
-    timestamp: Date.now() - 60 * 24 * 60 * 60 * 1000,
-    currencySymbol,
-    totalDisbursed: 185000,
-    totalTargetPayout: 185000,
-    totalStaffCount: 14,
-    totalPensionsCount: 18,
-    strategyUsed: 'Equivalent Division',
-    denominationBreakdown: { 500: 320, 200: 95, 100: 50, 50: 20, 20: 0, 10: 0, 5: 0 },
-    functionaryAllocations: [
-      { id: '1', name: 'Ramesh Kumar', amount: 25000, pensionCount: 2, notes: { 500: 44, 200: 10, 100: 10 }, status: 'fully_paid' },
-      { id: '2', name: 'Suresh Patel', amount: 15000, pensionCount: 1, notes: { 500: 26, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '3', name: 'Anil Verma', amount: 12000, pensionCount: 1, notes: { 500: 20, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '4', name: 'Priya Sharma', amount: 18000, pensionCount: 2, notes: { 500: 32, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '5', name: 'Sunita Reddy', amount: 10000, pensionCount: 1, notes: { 500: 18, 200: 4, 100: 2 }, status: 'fully_paid' },
-      { id: '6', name: 'Vijay Singh', amount: 14000, pensionCount: 1, notes: { 500: 24, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '7', name: 'Meena Gupta', amount: 11000, pensionCount: 1, notes: { 500: 18, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '8', name: 'Kiran Rao', amount: 13000, pensionCount: 1, notes: { 500: 22, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '9', name: 'Deepak Joshi', amount: 9000, pensionCount: 1, notes: { 500: 14, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '10', name: 'Asha Bhat', amount: 16000, pensionCount: 2, notes: { 500: 28, 200: 8, 100: 4 }, status: 'fully_paid' },
-    ],
-    memo: 'May Monthly Staff Disbursal - Standard Roll',
-  },
-  {
-    id: '2026-06',
-    monthYear: 'June 2026',
-    timestamp: Date.now() - 30 * 24 * 60 * 60 * 1000,
-    currencySymbol,
-    totalDisbursed: 202500,
-    totalTargetPayout: 202500,
-    totalStaffCount: 15,
-    totalPensionsCount: 20,
-    strategyUsed: 'Equivalent Division',
-    denominationBreakdown: { 500: 350, 200: 110, 100: 55, 50: 0, 20: 0, 10: 0, 5: 0 },
-    functionaryAllocations: [
-      { id: '1', name: 'Ramesh Kumar', amount: 26000, pensionCount: 2, notes: { 500: 46, 200: 10, 100: 10 }, status: 'fully_paid' },
-      { id: '2', name: 'Suresh Patel', amount: 15000, pensionCount: 1, notes: { 500: 26, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '3', name: 'Anil Verma', amount: 12500, pensionCount: 1, notes: { 500: 21, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '4', name: 'Priya Sharma', amount: 18000, pensionCount: 2, notes: { 500: 32, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '5', name: 'Sunita Reddy', amount: 10500, pensionCount: 1, notes: { 500: 19, 200: 4, 100: 2 }, status: 'fully_paid' },
-      { id: '6', name: 'Vijay Singh', amount: 14000, pensionCount: 1, notes: { 500: 24, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '7', name: 'Meena Gupta', amount: 11500, pensionCount: 1, notes: { 500: 19, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '8', name: 'Kiran Rao', amount: 13000, pensionCount: 1, notes: { 500: 22, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '9', name: 'Deepak Joshi', amount: 9000, pensionCount: 1, notes: { 500: 14, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '10', name: 'Asha Bhat', amount: 16000, pensionCount: 2, notes: { 500: 28, 200: 8, 100: 4 }, status: 'fully_paid' },
-      { id: '11', name: 'Rajesh Nair', amount: 17500, pensionCount: 2, notes: { 500: 31, 200: 8, 100: 4 }, status: 'fully_paid' },
-    ],
-    memo: 'June Disbursal with summer allowance adjustments',
-  }
-];
-
 export default function HistoryDashboard({
   selectedCurrency,
   currentFunctionaries,
@@ -90,12 +35,12 @@ export default function HistoryDashboard({
       const saved = localStorage.getItem('cash_dist_history_records');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch (e) {
       console.warn('Failed to parse history records from localStorage', e);
     }
-    return getSampleHistoryRecords(selectedCurrency.symbol);
+    return [];
   });
 
   // Archive modal state
@@ -1027,7 +972,9 @@ export default function HistoryDashboard({
               <span>Denomination Note Count Comparison</span>
             </h3>
             <span className="text-xs text-slate-500 font-medium truncate shrink-0">
-              {formatMonthDisplayName(baseRecord?.monthYear)} vs {formatMonthDisplayName(targetRecord?.monthYear)}
+              {baseRecord && targetRecord
+                ? `${formatMonthDisplayName(baseRecord.monthYear)} vs ${formatMonthDisplayName(targetRecord.monthYear)}`
+                : 'No archived months yet'}
             </span>
           </div>
 
@@ -1159,7 +1106,12 @@ export default function HistoryDashboard({
         </div>
 
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {records.map((rec) => (
+          {records.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+              No archived monthly records yet. Save an allocation to start tracking history.
+            </div>
+          ) : (
+            records.map((rec) => (
             <div key={rec.id} className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors min-w-0">
               <div className="space-y-1 w-full sm:w-auto min-w-0">
                 <div className="flex items-center gap-2 flex-wrap min-w-0">
@@ -1232,7 +1184,8 @@ export default function HistoryDashboard({
                 </div>
               </div>
             </div>
-          ))}
+          ))
+          )}
         </div>
       </div>
 
