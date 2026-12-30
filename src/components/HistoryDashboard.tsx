@@ -94,23 +94,43 @@ export default function HistoryDashboard({
   // Custom responsive tooltip component for Recharts that never breaks mobile bounds
   const CustomChartTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
+      const labelStr = String(label || '');
+      const cleanDenom = labelStr.replace(currencySymbol, '').replace(/,/g, '').trim();
+      const denomValue = Number(cleanDenom);
+      const isDenomChart =
+        labelStr.includes(currencySymbol) &&
+        cleanDenom.length > 0 &&
+        !isNaN(denomValue) &&
+        denomValue > 0;
+
       return (
-        <div className="bg-slate-900/95 border border-slate-700/80 p-2.5 rounded-xl text-white shadow-2xl max-w-[210px] sm:max-w-xs break-words text-xs backdrop-blur-md z-50 pointer-events-none">
+        <div className="bg-slate-900/95 border border-slate-700/80 p-2.5 rounded-xl text-white shadow-2xl max-w-[260px] sm:max-w-sm break-words text-xs backdrop-blur-md z-50 pointer-events-none">
           <p className="font-bold text-emerald-400 mb-1 border-b border-slate-800/80 pb-1 truncate">
-            {formatMonthDisplayName(String(label || ''))}
+            {formatMonthDisplayName(labelStr)}
           </p>
-          {payload.map((entry: any, index: number) => (
-            <div key={index} className="flex justify-between gap-2 items-center my-0.5 text-[11px]">
-              <span className="text-slate-300 font-medium truncate max-w-[110px]" style={{ color: entry.color || '#34d399' }}>
-                {formatMonthDisplayName(String(entry.name || ''))}:
-              </span>
-              <span className="font-mono font-bold text-white shrink-0">
-                {typeof entry.value === 'number' && (entry.name?.includes('Cash') || entry.name?.includes('Disbursed') || entry.name?.includes('Total'))
-                  ? `${currencySymbol}${entry.value.toLocaleString()}`
-                  : entry.value}
-              </span>
-            </div>
-          ))}
+          {payload.map((entry: any, index: number) => {
+            const isCurrencySeries =
+              entry.name?.includes('Cash') ||
+              entry.name?.includes('Disbursed') ||
+              entry.name?.includes('Total');
+            const displayVal =
+              typeof entry.value === 'number' && isCurrencySeries
+                ? `${currencySymbol}${entry.value.toLocaleString()}`
+                : typeof entry.value === 'number' && isDenomChart
+                  ? `${entry.value} notes (${currencySymbol}${(entry.value * denomValue).toLocaleString()})`
+                  : entry.value;
+
+            return (
+              <div key={index} className="flex justify-between gap-2 items-center my-0.5 text-[11px]">
+                <span className="text-slate-300 font-medium truncate max-w-[110px]" style={{ color: entry.color || '#34d399' }}>
+                  {formatMonthDisplayName(String(entry.name || ''))}:
+                </span>
+                <span className="font-mono font-bold text-white shrink-0">
+                  {displayVal}
+                </span>
+              </div>
+            );
+          })}
         </div>
       );
     }
@@ -513,13 +533,13 @@ export default function HistoryDashboard({
 
     const colDenom = {
       denom: 15,
-      denomW: 45,
-      base: 60,
-      baseW: 45,
-      target: 105,
-      targetW: 45,
-      diff: 150,
-      diffW: 45,
+      denomW: 27,
+      base: 42,
+      baseW: 51,
+      target: 93,
+      targetW: 51,
+      diff: 144,
+      diffW: 51,
       totalW: 180,
     };
 
@@ -551,7 +571,19 @@ export default function HistoryDashboard({
     drawDenomShiftHeader();
 
     diffs.denomDiffs.forEach(d => {
-      const rowHeight = 7.5;
+      const baseText = `${d.baseNotes} notes (${formatPdfCurrency(d.baseNotes * d.denom)})`;
+      const targetText = `${d.targetNotes} notes (${formatPdfCurrency(d.targetNotes * d.denom)})`;
+      const nSign = d.diffNotes > 0 ? '+' : d.diffNotes < 0 ? '-' : '';
+      const diffText = `${nSign}${Math.abs(d.diffNotes)} notes (${nSign}${formatPdfCurrency(Math.abs(d.diffNotes * d.denom))})`;
+
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(7.5);
+      const wrappedBase = wrapTextStrict(doc, baseText, colDenom.baseW - 5);
+      const wrappedTarget = wrapTextStrict(doc, targetText, colDenom.targetW - 5);
+      const wrappedDiff = wrapTextStrict(doc, diffText, colDenom.diffW - 5);
+      const maxLines = Math.max(wrappedBase.length, wrappedTarget.length, wrappedDiff.length, 1);
+      const rowHeight = Math.max(7.5, maxLines * 3.8 + 3.0);
+
       if (currY + rowHeight > 268) {
         doc.addPage();
         pageNum++;
@@ -568,20 +600,32 @@ export default function HistoryDashboard({
       doc.line(colDenom.target, currY, colDenom.target, currY + rowHeight);
       doc.line(colDenom.diff, currY, colDenom.diff, currY + rowHeight);
 
-      const midY = currY + 4.8;
+      const midY = currY + (rowHeight / 2) + 1.2;
       doc.setFont('Helvetica', 'bold');
       doc.setFontSize(8);
       doc.text(`${pdfSym} ${d.denom}`, colDenom.denom + 2.5, midY);
 
       doc.setFont('Helvetica', 'normal');
-      doc.text(`${d.baseNotes} notes`, colDenom.base + colDenom.baseW - 2.5, midY, { align: 'right' });
-      doc.text(`${d.targetNotes} notes`, colDenom.target + colDenom.targetW - 2.5, midY, { align: 'right' });
+      doc.setFontSize(7.5);
+      let baseY = currY + 4.5;
+      wrappedBase.forEach((line: string) => {
+        doc.text(line, colDenom.base + colDenom.baseW - 2.5, baseY, { align: 'right' });
+        baseY += 3.8;
+      });
+      let targetY = currY + 4.5;
+      wrappedTarget.forEach((line: string) => {
+        doc.text(line, colDenom.target + colDenom.targetW - 2.5, targetY, { align: 'right' });
+        targetY += 3.8;
+      });
 
-      const nSign = d.diffNotes >= 0 ? '+' : '';
       if (d.diffNotes > 0) doc.setTextColor(20, 120, 70);
       else if (d.diffNotes < 0) doc.setTextColor(190, 40, 40);
       else doc.setTextColor(80, 80, 80);
-      doc.text(`${nSign}${d.diffNotes} notes`, colDenom.diff + colDenom.diffW - 2.5, midY, { align: 'right' });
+      let diffY = currY + 4.5;
+      wrappedDiff.forEach((line: string) => {
+        doc.text(line, colDenom.diff + colDenom.diffW - 2.5, diffY, { align: 'right' });
+        diffY += 3.8;
+      });
       doc.setTextColor(0, 0, 0);
 
       currY += rowHeight;
@@ -654,13 +698,13 @@ export default function HistoryDashboard({
     // Table Columns: 15 to 195 (180mm)
     const colSingle = {
       staff: 15,
-      staffW: 50,
-      pensions: 65,
+      staffW: 44,
+      pensions: 59,
       pensionsW: 15,
-      amount: 80,
-      amountW: 30,
-      breakdown: 110,
-      breakdownW: 85,
+      amount: 74,
+      amountW: 28,
+      breakdown: 102,
+      breakdownW: 93,
       totalW: 180,
     };
 
@@ -691,11 +735,15 @@ export default function HistoryDashboard({
       const notesParts = Object.entries(f.notes)
         .filter(([_, count]) => count > 0)
         .sort((a, b) => Number(b[0]) - Number(a[0]))
-        .map(([denom, count]) => `${pdfSym}${denom}×${count}`);
+        .map(([denom, count]) => `${pdfSym}${denom}×${count} = ${formatPdfCurrency(Number(denom) * count)}`);
 
-      const notesStr = notesParts.join('  ') || 'None';
+      const notesStr = notesParts.join(' , ') || 'None';
 
+      doc.setFont('Helvetica', 'bold');
+      doc.setFontSize(8);
       const wrappedName = wrapTextStrict(doc, f.name || 'Unnamed', colSingle.staffW - 5);
+      doc.setFont('Helvetica', 'normal');
+      doc.setFontSize(7.5);
       const wrappedBreakdown = wrapTextStrict(doc, notesStr, colSingle.breakdownW - 5);
 
       const maxLines = Math.max(wrappedName.length, wrappedBreakdown.length, 1);
@@ -1326,7 +1374,7 @@ export default function HistoryDashboard({
                                 .sort((a, b) => Number(b[0]) - Number(a[0]))
                                 .map(([d, count]) => (
                                   <span key={d} className="text-[10px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                                    {selectedRecordForView.currencySymbol}{d}×{count}
+                                    {selectedRecordForView.currencySymbol}{d}×{count} = {selectedRecordForView.currencySymbol}{(Number(d) * count).toLocaleString()}
                                   </span>
                                 ))}
                             </div>

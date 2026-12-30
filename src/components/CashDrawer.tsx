@@ -76,19 +76,28 @@ export default function CashDrawer({
         </div>
 
         {/* Denominations List */}
-        <div className="space-y-2.5 overflow-y-auto max-h-[400px] pr-1 flex-1 mb-4 custom-scrollbar" id="denom-list">
+        <div className="space-y-2.5 overflow-y-auto max-h-[400px] px-1 py-1.5 flex-1 mb-4 custom-scrollbar" id="denom-list">
           {denominations.map(denom => {
             const count = stock[denom] || 0;
             const value = count * denom;
+            const toneIdx = Math.max(0, denominations.indexOf(denom)) % 6;
+            const toneConfig = [
+              { card: 'bg-indigo-50/45 border-indigo-200/70 dark:bg-indigo-950/20 dark:border-indigo-900/50 tile-indigo', badge: 'bg-indigo-600 text-white border-indigo-700 dark:bg-indigo-900 dark:text-indigo-100 dark:border-indigo-700' },
+              { card: 'bg-amber-50/45 border-amber-200/70 dark:bg-amber-950/20 dark:border-amber-900/50 tile-amber', badge: 'bg-amber-600 text-white border-amber-700 dark:bg-amber-900 dark:text-amber-100 dark:border-amber-700' },
+              { card: 'bg-sky-50/45 border-sky-200/70 dark:bg-sky-950/20 dark:border-sky-900/50 tile-sky', badge: 'bg-sky-600 text-white border-sky-700 dark:bg-sky-900 dark:text-sky-100 dark:border-sky-700' },
+              { card: 'bg-teal-50/45 border-teal-200/70 dark:bg-teal-950/20 dark:border-teal-900/50 tile-teal', badge: 'bg-teal-600 text-white border-teal-700 dark:bg-teal-900 dark:text-teal-100 dark:border-teal-700' },
+              { card: 'bg-emerald-50/45 border-emerald-200/70 dark:bg-emerald-950/20 dark:border-emerald-900/50 tile-emerald', badge: 'bg-emerald-600 text-white border-emerald-700 dark:bg-emerald-900 dark:text-emerald-100 dark:border-emerald-700' },
+              { card: 'bg-rose-50/45 border-rose-200/70 dark:bg-rose-950/20 dark:border-rose-900/50 tile-rose', badge: 'bg-rose-600 text-white border-rose-700 dark:bg-rose-900 dark:text-rose-100 dark:border-rose-700' },
+            ][toneIdx];
             return (
               <div
                 key={denom}
-                className="bg-slate-50/70 p-3 rounded-xl border border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:bg-white hover:border-slate-300 dark:bg-slate-800/40 dark:border-slate-700/60 dark:hover:bg-slate-800/80 shadow-3xs"
+                className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 tile-lift hover:bg-white dark:hover:bg-slate-800/90 ${toneConfig.card}`}
                 id={`denom-card-${denom}`}
               >
                 {/* Left Section: Denomination Pill & Value */}
                 <div className="flex items-center gap-3">
-                  <div className="w-16 h-10 bg-indigo-600 text-white border border-indigo-700 rounded-xl flex items-center justify-center text-xs font-extrabold font-mono shadow-3xs shrink-0 dark:bg-indigo-950 dark:text-indigo-200 dark:border-indigo-800">
+                  <div className={`w-16 h-10 border rounded-xl flex items-center justify-center text-xs font-extrabold font-mono shadow-xs shrink-0 ${toneConfig.badge}`}>
                     {selectedCurrency.symbol}{denom}
                   </div>
                   <div>
@@ -98,17 +107,21 @@ export default function CashDrawer({
                     <div className="text-xs font-black text-slate-900 dark:text-white font-mono">
                       {formatCurrency(value, selectedCurrency.symbol)}
                     </div>
-                    {leftoverStock !== undefined && count > 0 && (
-                      <div className="text-[10px] font-mono mt-0.5 flex items-center gap-1 font-bold">
-                        <span className={(leftoverStock[denom] || 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400 dark:text-slate-500'}>
-                          {leftoverStock[denom] || 0} left
-                        </span>
-                        <span className="text-slate-300 dark:text-slate-600 font-normal">•</span>
-                        <span className="text-emerald-600 dark:text-emerald-400">
-                          {Math.max(0, count - (leftoverStock[denom] || 0))} used
-                        </span>
-                      </div>
-                    )}
+                    {leftoverStock !== undefined && count > 0 && (() => {
+                      const leftCount = leftoverStock[denom] || 0;
+                      const usedCount = Math.max(0, count - leftCount);
+                      return (
+                        <div className="text-[10px] font-mono mt-0.5 flex items-center flex-wrap gap-x-1 gap-y-0.5 font-bold">
+                          <span className={leftCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400 dark:text-slate-500'}>
+                            {leftCount} left ({formatCurrency(leftCount * denom, selectedCurrency.symbol)})
+                          </span>
+                          <span className="text-slate-300 dark:text-slate-600 font-normal">•</span>
+                          <span className="text-emerald-600 dark:text-emerald-400">
+                            {usedCount} used ({formatCurrency(usedCount * denom, selectedCurrency.symbol)})
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 

@@ -1207,7 +1207,10 @@ export function generateShareableSummary(
     if (summary.unallocatedCash > 0) {
       const leftoverParts = denominations
         .filter(d => (summary.leftoverNotes[d] || 0) > 0)
-        .map(d => `${currencySymbol}${d}×${summary.leftoverNotes[d]}`);
+        .map(d => {
+          const count = summary.leftoverNotes[d] || 0;
+          return `${currencySymbol}${d}×${count} = ${formatCurrency(count * d, currencySymbol)}`;
+        });
       text += `📥 Leftover in Drawer: ${formatCurrency(summary.unallocatedCash, currencySymbol)}${leftoverParts.length > 0 ? ` (Notes left: ${leftoverParts.join(', ')})` : ''}\n`;
     }
     if (summary.unpaidPayout > 0) {
@@ -1230,7 +1233,7 @@ export function generateShareableSummary(
     denominations.forEach(denom => {
       const count = alloc.notes[denom] || 0;
       if (count > 0) {
-        noteParts.push(`${count} x ${currencySymbol}${denom}`);
+        noteParts.push(`${currencySymbol}${denom} × ${count} = ${formatCurrency(count * denom, currencySymbol)}`);
       }
     });
     
